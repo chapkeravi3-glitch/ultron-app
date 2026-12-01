@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#060a14">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>ULTRON</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Rajdhani:wght@500;600&display=swap');
+:root{--o:#ff8a1f;--b:#4cc3ff;--bg:#060a14;--tx:#dbe8ff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--tx);font-family:'Rajdhani',system-ui,sans-serif;font-size:18px}
+body{background:radial-gradient(circle at 50% -10%,#17335f 0%,rgba(6,10,20,0) 55%),radial-gradient(circle at 85% 95%,rgba(255,106,0,.16) 0%,rgba(6,10,20,0) 45%),linear-gradient(180deg,#060a14,#04070e);background-attachment:fixed}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.3;background-image:linear-gradient(rgba(76,195,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(76,195,255,.07) 1px,transparent 1px);background-size:42px 42px;-webkit-mask-image:linear-gradient(180deg,transparent,#000 75%);mask-image:linear-gradient(180deg,transparent,#000 75%)}
+#app{position:relative;max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 8px) 14px 130px}
+header{display:flex;align-items:center;justify-content:space-between}
+.t{font-family:Orbitron,sans-serif;font-size:24px;letter-spacing:9px;background:linear-gradient(90deg,#ff8a1f,#ffd08a,#4cc3ff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+button{font-family:inherit;color:inherit;cursor:pointer}
+#gear{background:none;border:0;font-size:24px}
+#stage{position:relative;height:370px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#cv{position:absolute;top:50%;left:50%;width:380px;height:380px;transform:translate(-50%,-50%)}
+#orb{width:140px;height:140px;border-radius:50%;position:relative;z-index:2;background:radial-gradient(circle at 50% 42%,#fff6df 0%,#ffbe5c 16%,#ff6a00 40%,#0b3d91 74%,#030b1c 100%)}
+#face{position:relative;z-index:2;width:220px;height:220px;border-radius:50%;overflow:hidden;border:2px solid var(--b)}
+#face img{width:100%;height:100%;object-fit:cover;display:block}
+#mouth{position:absolute;left:50%;transform:translateX(-50%);border-radius:50%;background:radial-gradient(#1c0306,#5a0f18);opacity:.88}
+#st{position:absolute;bottom:2px;width:100%;text-align:center;letter-spacing:7px;font:11px Orbitron,sans-serif;color:#7fb2ff}
+.glass{background:rgba(14,24,44,.66);border:1px solid rgba(76,195,255,.28);border-radius:16px;padding:14px 16px;backdrop-filter:blur(8px);box-shadow:0 0 24px rgba(30,144,255,.12);line-height:1.45}
+.glass a{color:var(--o);font-weight:600}
+#reply{min-height:64px;word-break:break-word}
+.go{display:inline-block;margin-top:8px;padding:8px 14px;border:1px solid var(--o);border-radius:12px;background:rgba(255,138,31,.15);color:#ffe7c7;text-decoration:none}
+#chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.chip{padding:11px 6px;border-radius:14px;border:1px solid rgba(255,138,31,.55);background:linear-gradient(180deg,rgba(255,138,31,.16),rgba(14,24,44,.7));font:12px Orbitron,sans-serif;letter-spacing:.5px;color:#ffe7c7}
+details{margin-top:6px}summary{cursor:pointer;color:#7fb2ff}
+#log div{padding:6px 0;border-bottom:1px solid rgba(76,195,255,.12);font-size:16px}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);background:rgba(6,10,20,.92);border-top:1px solid rgba(76,195,255,.25);display:flex;gap:8px;align-items:center;max-width:560px;margin:0 auto}
+#mic{width:64px;height:64px;min-width:64px;border-radius:50%;border:2px solid var(--o);background:radial-gradient(circle,#ff8a1f55,#0b1a33);font-size:28px;box-shadow:0 0 20px rgba(255,138,31,.45)}
+#mic.on{animation:pl 1s infinite;border-color:var(--b)}
+@keyframes pl{50%{box-shadow:0 0 40px rgba(76,195,255,.9)}}
+#txt{flex:1;min-width:0;padding:14px;border-radius:14px;border:1px solid rgba(76,195,255,.35);background:rgba(10,18,34,.9);color:var(--tx);font:inherit}
+#send{width:48px;height:48px;min-width:48px;border-radius:14px;border:1px solid rgba(76,195,255,.5);background:rgba(76,195,255,.15);font-size:20px}
+#modal{position:fixed;inset:0;background:rgba(2,5,12,.88);z-index:20;overflow:auto;padding:calc(env(safe-area-inset-top) + 14px) 14px 40px}
+#modal .box{max-width:520px;margin:0 auto}
+#modal h3{font-family:Orbitron,sans-serif;letter-spacing:3px;margin:0 0 10px}
+label{display:block;margin:12px 0 4px;color:#9cc4ff;font-size:16px}
+input[type=text],input[type=password],select{width:100%;padding:12px;border-radius:12px;border:1px solid rgba(76,195,255,.35);background:#0a1426;color:var(--tx);font:inherit}
+.row{display:flex;gap:8px;margin-top:16px}.row button{flex:1;padding:13px;border-radius:12px;border:1px solid var(--o);background:rgba(255,138,31,.18);font-size:17px}
+small{color:#7f9cc8;display:block;margin-top:3px;font-size:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><div class="t">ULTRON</div><button id="gear" aria-label="setting">⚙️</button></header>
+  <div id="stage">
+    <canvas id="cv" width="380" height="380"></canvas>
+    <div id="orb"></div>
+    <div id="face" hidden><img id="faceimg" alt=""><div id="mouth"></div></div>
+    <div id="st">ONLINE</div>
+  </div>
+  <div id="reply" class="glass">नमस्ते! मैं Ultron हूँ। माइक दबाकर बोलो, या नीचे लिखो।</div>
+  <div id="chips">
+    <button class="chip" data-a="advice">☀️ आज क्या करूँ?</button>
+    <button class="chip" data-q="मेरे तीनों चैनलों का हाल और कमज़ोरियाँ बताओ">📊 चैनल हाल</button>
+    <button class="chip" data-q="आज तीनों चैनलों के लिए कौन-से ट्रेंड मिले? क्या बनाना चाहिए?">🔥 ट्रेंड</button>
+    <button class="chip" data-q="ऑटो वीडियो सिस्टम का हाल बताओ, कुछ फ़ेल हुआ क्या?">⚙️ ऑटो सिस्टम</button>
+  </div>
+  <details><summary>💬 पुरानी बातचीत</summary><div id="log"></div></details>
+</div>
+
+<div id="bar">
+  <button id="mic" aria-label="बोलो">🎤</button>
+  <input id="txt" type="text" placeholder="Ultron से कुछ भी कहो..." autocomplete="off">
+  <button id="send" aria-label="भेजो">➤</button>
+</div>
+
+<div id="modal" hidden><div class="box">
+  <h3>SETTING</h3>
+  <label>Gemini API key (ज़रूरी, मुफ़्त)</label><input id="s_gemini" type="password" placeholder="AIza...">
+  <small>aistudio.google.com/apikey से बनाओ</small>
+  <label>YouTube Data API key (गाना ढूँढने के लिए)</label><input id="s_yt" type="password" placeholder="AIza...">
+  <label>GitHub token (चैनल, ऑटो सिस्टम और याददाश्त के लिए)</label><input id="s_ght" type="password" placeholder="github_pat_...">
+  <label>ऑटो वीडियो वाली repository</label><input id="s_ghr" type="text" placeholder="आपका-नाम/yt-auto-bot">
+  <label>याददाश्त की अलग PRIVATE repository</label><input id="s_ghd" type="text" placeholder="आपका-नाम/ultron-data">
+  <small>काम, नोट्स और याददाश्त यहीं सेव होंगे। ये Private होनी चाहिए। न भरो तो सिर्फ़ इसी फ़ोन में रहेंगे।</small>
+  <label>ऑटो वीडियो workflow फ़ाइल</label><input id="s_wf" type="text" placeholder="auto.yml">
+  <label>आवाज़</label>
+  <select id="s_voice"><option>Charon</option><option>Puck</option><option>Orus</option><option>Kore</option><option>Fenrir</option><option>Aoede</option></select>
+  <label><input id="s_tts" type="checkbox"> Gemini की इंसान जैसी आवाज़ (बंद हो तो फ़ोन की आवाज़)</label>
+  <label id="wakeRow"><input id="s_wake" type="checkbox"> "Ultron" बोलने पर जागे (सिर्फ़ लैपटॉप, ऐप खुला रहना चाहिए)</label>
+  <label>चेहरे की फ़ोटो (न दो तो चमकता Orb दिखेगा)</label>
+  <input id="s_face" type="file" accept="image/*">
+  <div class="row"><button id="s_noface">फ़ोटो हटाओ</button></div>
+  <div class="row"><button id="s_save">✅ सेव करो</button><button id="s_close">बंद</button></div>
+</div></div>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const NATIVE=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+const P=(window.Capacitor&&window.Capacitor.Plugins)||{};
+let S={};try{S=JSON.parse(localStorage.getItem('ultron_s')||'{}')}catch(e){}
+const saveS=()=>localStorage.setItem('ultron_s',JSON.stringify(S));
+const esc=t=>String(t).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const IST=d=>new Date(d).toLocaleString('hi-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+const nowIST=()=>new Date().toLocaleString('hi-IN',{timeZone:'Asia/Kolkata',dateStyle:'full',timeStyle:'short'});
+const b64e=t=>btoa(unescape(encodeURIComponent(t)));
+const b64d=t=>decodeURIComponent(escape(atob(t.replace(/\n/g,''))));
+
+/* ------------------------------------------------------------ UI */
+function render(t){let h=esc(t);h=h.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');h=h.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');return h.replace(/\n/g,'<br>')}
+function setReply(t,extra){$('#reply').innerHTML=render(t)+(extra||'')}
+function addLog(who,t){const d=document.createElement('div');d.innerHTML='<b>'+who+'</b> '+render(t);$('#log').prepend(d)}
+function setSt(t){$('#st').textContent=t}
+
+/* ------------------------------------------------------------ stage animation */
+let ctx=null,an=null,adata=null,fake=false,smooth=0,tt=0;
+function audioCtx(){if(!ctx)ctx=new(window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();return ctx}
+function level(){if(an){an.getByteFrequencyData(adata);let s=0;for(let i=2;i<40;i++)s+=adata[i];return Math.min(1,(s/38)/135)}if(fake)return .25+.3*Math.abs(Math.sin(tt*9))*Math.random();return 0}
+const cv=$('#cv'),c2=cv.getContext('2d');
+function frame(){
+  tt+=.03;smooth+=(level()-smooth)*.35;
+  const face=!$('#face').hidden,br=1+.025*Math.sin(tt*1.6);
+  if(!face){const o=$('#orb');o.style.transform='scale('+(br+smooth*.38)+')';o.style.boxShadow='0 0 '+(40+smooth*90)+'px rgba(255,122,0,'+(.5+smooth*.5)+'),0 0 '+(90+smooth*80)+'px rgba(30,144,255,.45)'}
+  else{const f=$('#face');f.style.transform='scale('+(br+smooth*.03)+') rotate('+(Math.sin(tt*1.1)*.8+smooth*Math.sin(tt*9)*1.2)+'deg)';f.style.boxShadow='0 0 '+(30+smooth*70)+'px rgba(30,144,255,'+(.5+smooth*.5)+')';
+    const m=$('#mouth'),h=2+smooth*28;m.style.width='26%';m.style.height=h+'px';m.style.top='calc(70% - '+(h/2)+'px)'}
+  const W=380,cx=W/2,r0=face?122:92,n=72;c2.clearRect(0,0,W,W);
+  for(let i=0;i<n;i++){const v=an?adata[2+Math.floor(i/n*46)]/255:(.1+.07*Math.sin(tt*2+i*.5))+(fake?smooth*.6*Math.random():0);
+    const len=5+v*50,a=i/n*Math.PI*2-Math.PI/2;c2.strokeStyle=i%2?'#ff8a1f':'#4cc3ff';c2.lineWidth=3;c2.lineCap='round';c2.globalAlpha=.55+.45*Math.min(1,v);
+    c2.beginPath();c2.moveTo(cx+Math.cos(a)*r0,cx+Math.sin(a)*r0);c2.lineTo(cx+Math.cos(a)*(r0+len),cx+Math.sin(a)*(r0+len));c2.stroke()}
+  c2.globalAlpha=1;c2.strokeStyle='rgba(76,195,255,.3)';c2.lineWidth=1;c2.beginPath();c2.arc(cx,cx,r0-10,0,7);c2.stroke();
+  c2.setLineDash([4,10]);c2.strokeStyle='rgba(255,138,31,.4)';c2.beginPath();c2.arc(cx,cx,r0+62,tt*.3,tt*.3+4.4);c2.stroke();c2.setLineDash([]);
+  requestAnimationFrame(frame)}
+function applyFace(){if(S.face){$('#faceimg').src=S.face;$('#face').hidden=false;$('#orb').hidden=true}else{$('#face').hidden=true;$('#orb').hidden=false}}
+
+/* ------------------------------------------------------------ voice out */
+function clean(t){t=t.replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/https?:\/\/\S+/g,'').replace(/[*_#`>|]/g,' ').replace(/\s+/g,' ').trim();
+  if(t.length>600){const c=Math.max(t.lastIndexOf('।',600),t.lastIndexOf('.',600));t=c>150?t.slice(0,c+1):t.slice(0,600)}return t}
+async function geminiTTS(text){
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+(S.tts_model||'gemini-2.5-flash-preview-tts')+':generateContent?key='+S.gemini_key,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({contents:[{parts:[{text:'Read in natural, warm, conversational Hindi like a friendly human storyteller. Smooth, never robotic:\n\n'+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:S.voice||'Charon'}}}}})});
+  if(!r.ok)throw new Error('tts '+r.status);const j=await r.json();const p=j.candidates[0].content.parts.find(x=>x.inlineData);if(!p)throw new Error('no audio');return p.inlineData.data}
+function playPCM(b64){const bin=atob(b64),n=bin.length>>1,f=new Float32Array(n);
+  for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>=32768)v-=65536;f[i]=v/32768}
+  const c=audioCtx(),buf=c.createBuffer(1,n,24000);buf.copyToChannel(f,0);const s=c.createBufferSource();s.buffer=buf;
+  an=c.createAnalyser();an.fftSize=256;adata=new Uint8Array(an.frequencyBinCount);s.connect(an);an.connect(c.destination);
+  return new Promise(res=>{s.onended=()=>{an=null;res()};s.start()})}
+function deviceTTS(text){return new Promise(res=>{if(!window.speechSynthesis)return res();speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='hi-IN';
+  const v=speechSynthesis.getVoices().find(x=>x.lang&&x.lang.toLowerCase().startsWith('hi'));if(v)u.voice=v;fake=true;u.onend=u.onerror=()=>{fake=false;res()};speechSynthesis.speak(u)})}
+async function speak(text){text=clean(text);if(!text)return;pauseWake(true);setSt('SPEAKING');
+  try{if(S.tts!==false&&S.gemini_key)await playPCM(await geminiTTS(text));else await deviceTTS(text)}catch(e){an=null;await deviceTTS(text)}
+  setSt('ONLINE');pauseWake(false)}
+
+/* ------------------------------------------------------------ voice in */
+let wakeOn=false,rec=null,paused=false,activeUntil=0,busy=false;
+async function listenOnce(){
+  if(NATIVE&&P.SpeechRecognition){const SR=P.SpeechRecognition;const pm=await SR.requestPermissions();
+    if(pm&&pm.speechRecognition&&pm.speechRecognition!=='granted')throw new Error('माइक की अनुमति दो');
+    const r=await SR.start({language:'hi-IN',maxResults:1,prompt:'बोलिए',partialResults:false,popup:true});return(r&&r.matches&&r.matches[0])||''}
+  return new Promise((res,rej)=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return rej(new Error('इस ब्राउज़र में आवाज़ पहचान नहीं है, Chrome इस्तेमाल करो'));
+    const r=new SR();r.lang='hi-IN';r.interimResults=false;r.maxAlternatives=1;r.onresult=e=>res(e.results[0][0].transcript);r.onerror=e=>rej(new Error(e.error));r.onend=()=>res('');r.start()})}
+function startWake(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR||NATIVE||wakeOn)return;wakeOn=true;rec=new SR();rec.lang='hi-IN';rec.continuous=true;rec.interimResults=false;
+  rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)onHeard(e.results[i][0].transcript.trim())};
+  rec.onend=()=>{if(wakeOn&&!paused)try{rec.start()}catch(_){}};try{rec.start()}catch(_){}}
+function stopWake(){wakeOn=false;if(rec)try{rec.stop()}catch(_){}}
+function pauseWake(p){paused=p;if(!rec||!wakeOn)return;if(p)try{rec.stop()}catch(_){}else try{rec.start()}catch(_){}}
+function onHeard(text){if(busy)return;const m=text.match(/(ultron|ultran|altron|अल्ट्रॉन|अल्ट्रान|अल्ट्रोन)/i);let cmd=null;
+  if(m)cmd=text.slice(m.index+m[0].length).replace(/^[\s,.!?।]+/,'');else if(Date.now()<activeUntil)cmd=text;if(cmd===null)return;
+  if(!cmd){activeUntil=Date.now()+10000;speak('जी, बोलिए');return}handle(cmd).then(()=>{activeUntil=Date.now()+10000})}
+
+/* ------------------------------------------------------------ GitHub */
+const GH={ok:()=>!!(S.gh_token&&S.gh_repo),
+  api(p,o,repo){o=o||{};return fetch('https://api.github.com/repos/'+(repo||S.gh_repo)+p,{...o,headers:{Authorization:'Bearer '+S.gh_token,Accept:'application/vnd.github+json','Content-Type':'application/json',...(o.headers||{})}})},
+  async read(p,repo){const r=await this.api('/contents/'+p,null,repo);if(r.status===404)return null;if(!r.ok)throw new Error('GitHub '+r.status);const j=await r.json();return{text:b64d(j.content),sha:j.sha}},
+  async write(p,text,sha,repo){const go=async s=>this.api('/contents/'+p,{method:'PUT',body:JSON.stringify({message:'ultron: '+p,content:b64e(text),...(s?{sha:s}:{})})},repo);
+    let r=await go(sha);if(r.status===409||r.status===422){const f=await this.read(p,repo);r=await go(f&&f.sha)}if(!r.ok)throw new Error('GitHub लिखने में '+r.status);return(await r.json()).content.sha}};
+const shas={};let MEM={};
+const DATA_OK=()=>!!(S.gh_token&&S.gh_data);
+async function dget(name,def){if(DATA_OK()){try{const f=await GH.read('ultron_data/'+name+'.json',S.gh_data);if(f){shas[name]=f.sha;return JSON.parse(f.text)}return def}catch(e){}}
+  try{const v=JSON.parse(localStorage.getItem('ud_'+name));return v==null?def:v}catch(e){return def}}
+async function dset(name,val){const text=JSON.stringify(val,null,1);localStorage.setItem('ud_'+name,text);
+  if(DATA_OK()){try{shas[name]=await GH.write('ultron_data/'+name+'.json',text,shas[name],S.gh_data)}catch(e){}}}
+const needGH=()=>{if(!GH.ok())throw new Error('GitHub token और repository setting में डालो')};
+async function readJSON(p){needGH();const f=await GH.read(p);return f?JSON.parse(f.text):null}
+
+/* ------------------------------------------------------------ apps / links */
+const BLOCK=/bank|paytm|phonepe|gpay|paisa|upi|bhim|wallet|razorpay|mobikwik|paypal|\.pay|बैंक|पेमेंट|पे\b/i;
+const APPS={youtube:'com.google.android.youtube',facebook:'com.facebook.katana',fb:'com.facebook.katana',whatsapp:'com.whatsapp',instagram:'com.instagram.android',chrome:'com.android.chrome',telegram:'org.telegram.messenger',
+  spotify:'com.spotify.music',gmail:'com.google.android.gm',maps:'com.google.android.apps.maps',settings:'com.android.settings',playstore:'com.android.vending',photos:'com.google.android.apps.photos',
+  calculator:'com.google.android.calculator',clock:'com.google.android.deskclock',twitter:'com.twitter.android',x:'com.twitter.android',snapchat:'com.snapchat.android',contacts:'com.google.android.contacts',
+  studio:'com.google.android.apps.youtube.creator','youtube studio':'com.google.android.apps.youtube.creator'};
+const WEB={youtube:'https://www.youtube.com',facebook:'https://www.facebook.com',fb:'https://www.facebook.com',whatsapp:'https://web.whatsapp.com',instagram:'https://www.instagram.com',gmail:'https://mail.google.com',
+  maps:'https://maps.google.com',telegram:'https://web.telegram.org',spotify:'https://open.spotify.com',twitter:'https://x.com',x:'https://x.com',studio:'https://studio.youtube.com','youtube studio':'https://studio.youtube.com',chrome:'https://www.google.com'};
+async function openExternal(url){
+  if(NATIVE&&P.AppLauncher){try{await P.AppLauncher.openUrl({url});return true}catch(e){}}
+  const w=window.open(url,'_blank');if(!w){setReply($('#reply').textContent,'<br><a class="go" href="'+esc(url)+'" target="_blank" rel="noopener">▶ खोलो</a>');return 'blocked'}return true}
+
+/* ------------------------------------------------------------ gemini */
+async function gem(body){const ms=[...new Set([...(S.models||'').split(',').map(x=>x.trim()).filter(Boolean),'gemini-flash-latest','gemini-2.5-flash'])];let last='';
+  for(const m of ms){for(let a=0;a<2;a++){const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+S.gemini_key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(r.ok)return r.json();last=r.status+' '+(await r.text()).slice(0,140);if([429,500,502,503,504].includes(r.status)){await sleep(2500*(a+1));continue}break}}
+  throw new Error(last||'Gemini से जवाब नहीं मिला')}
+const textOf=j=>((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('').trim();
+
+/* ------------------------------------------------------------ tools */
+const O=(props,req)=>({type:'OBJECT',properties:props||{},required:req||[]});
+const Sx=d=>({type:'STRING',description:d});
+const CH={type:'STRING',description:'चैनल: fact, movies, cricket या all',enum:['fact','movies','cricket','all']};
+const TOOLS={
+ save_memory:{d:'यूज़र की ज़रूरी बात हमेशा के लिए याद रखो (नाम, पसंद, चैनल की बात, समय)',p:O({key:Sx('किस बारे में'),value:Sx('क्या')},['key','value']),
+  run:async a=>{MEM[a.key]=a.value;await dset('memory',MEM);return 'याद कर लिया: '+a.key}},
+ forget_memory:{d:'याददाश्त से कोई बात हटाओ',p:O({key:Sx('कौन-सी')},['key']),run:async a=>{delete MEM[a.key];await dset('memory',MEM);return 'भूल गया'}},
+ add_task:{d:'कामों की लिस्ट में नया काम जोड़ो',p:O({task:Sx('काम')},['task']),run:async a=>{const t=await dget('tasks',[]);t.push({task:a.task,done:false});await dset('tasks',t);return 'काम जोड़ दिया: '+a.task}},
+ list_tasks:{d:'सारे काम दिखाओ',p:O(),run:async()=>{const t=await dget('tasks',[]);return t.length?t.map((x,i)=>(i+1)+'. '+(x.done?'[हो गया] ':'')+x.task).join('\n'):'कोई काम नहीं है'}},
+ complete_task:{d:'काम नंबर (1 से) पूरा करो',p:O({number:{type:'INTEGER',description:'नंबर'}},['number']),
+  run:async a=>{const t=await dget('tasks',[]);const x=t[a.number-1];if(!x)return 'ये नंबर नहीं है';x.done=true;await dset('tasks',t);return 'पूरा: '+x.task}},
+ save_note:{d:'नोट या मीटिंग के नोट सेव करो',p:O({title:Sx('शीर्षक'),text:Sx('नोट')},['title','text']),
+  run:async a=>{const n=await dget('notes',[]);n.push({date:nowIST(),title:a.title,text:a.text});await dset('notes',n);return 'नोट सेव हो गया'}},
+ open_app:{d:'फ़ोन/लैपटॉप पर कोई ऐप या साइट खोलो (YouTube, Facebook, WhatsApp, Instagram वगैरह)। बैंक/पेमेंट ऐप कभी नहीं।',
+  p:O({app_name:Sx('ऐप का नाम अंग्रेज़ी में, जैसे youtube'),package_name:Sx('Android package, अगर पक्का पता हो, जैसे com.whatsapp')},['app_name']),
+  run:async a=>{const name=String(a.app_name||'').toLowerCase().trim(),pkg=APPS[name]||a.package_name||'';
+   if(BLOCK.test(name+' '+pkg))return 'बैंकिंग/पेमेंट ऐप मैं नहीं खोलता, ये सुरक्षा के लिए बंद है';
+   if(NATIVE&&P.AppLauncher&&pkg){try{const c=await P.AppLauncher.canOpenUrl({url:pkg});if(!c.value)return name+' ऐप इस फ़ोन में नहीं मिला';await P.AppLauncher.openUrl({url:pkg});return name+' खोल दिया'}catch(e){return 'खोल नहीं पाया: '+(e.message||e)}}
+   if(WEB[name]){const r=await openExternal(WEB[name]);return r==='blocked'?'ब्राउज़र ने रोका, नीचे बटन दबाओ':name+' खोल दिया'}
+   return 'इसे यहाँ सीधे नहीं खोल सकता'}},
+ open_url:{d:'कोई वेबसाइट/लिंक (https) खोलो',p:O({url:Sx('पूरा https लिंक')},['url']),
+  run:async a=>{if(!/^https:\/\//.test(a.url||''))return 'सिर्फ़ https लिंक खुलते हैं';if(BLOCK.test(a.url))return 'बैंकिंग/पेमेंट साइट नहीं खोलता';const r=await openExternal(a.url);return r==='blocked'?'नीचे बटन दबाओ':'खोल दिया'}},
+ play_song:{d:'YouTube पर गाना खोजकर चलाओ',p:O({query:Sx('गाने/कलाकार का नाम')},['query']),
+  run:async a=>{let url='https://www.youtube.com/results?search_query='+encodeURIComponent(a.query),title=a.query;
+   if(S.yt_key){try{const r=await fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=1&q='+encodeURIComponent(a.query)+'&key='+S.yt_key);const j=await r.json();
+     if(j.items&&j.items[0]){url='https://www.youtube.com/watch?v='+j.items[0].id.videoId;title=j.items[0].snippet.title}}catch(e){}}
+   const r=await openExternal(url);return (r==='blocked'?'नीचे बटन दबाओ: ':'चला दिया: ')+title}},
+ open_my_channel:{d:'यूज़र का अपना YouTube चैनल खोलो',p:O({channel:CH},['channel']),
+  run:async a=>{let url='https://studio.youtube.com';try{const j=await readJSON('channel_report.json');const c=j&&j.channels&&j.channels[a.channel];if(c&&c.channel_id)url='https://www.youtube.com/channel/'+c.channel_id}catch(e){}
+   const r=await openExternal(url);return r==='blocked'?'नीचे बटन दबाओ':'चैनल खोल दिया'}},
+ trend_report:{d:'तीनों चैनलों के लिए आज के छँटे हुए ट्रेंड और रणनीति (रोज़ सुबह की रिसर्च से)',p:O({channel:CH}),
+  run:async a=>{const j=await readJSON('trends.json');if(!j)return 'अभी ट्रेंड रिपोर्ट नहीं बनी, refresh_trends चलाओ';const ks=a.channel&&a.channel!=='all'?[a.channel]:Object.keys(j.channels||{});const L=[];
+   for(const k of ks){const c=(j.channels||{})[k];if(!c)continue;L.push('## '+k+' | रणनीति: '+c.strategy);(c.relevant||[]).slice(0,5).forEach((r,i)=>L.push((i+1)+'. ['+(r.format||'?')+'] '+(r.title_idea||r.trend)+' (अंक '+r.score+') - '+r.why));
+    if(!(c.relevant||[]).length)L.push('आज कोई पक्का मेल खाता ट्रेंड नहीं मिला, ये चैनल अपनी खबरों/themes से बनाएगा');if((c.avoid||[]).length)L.push('मत बनाओ: '+c.avoid.join('; '))}
+   L.push('रिपोर्ट बनी: '+IST(j.generated_at));return L.join('\n')}},
+ channel_report:{d:'यूज़र के चैनलों के असली आँकड़े और कमज़ोरियाँ',p:O({channel:CH}),
+  run:async a=>{const j=await readJSON('channel_report.json');if(!j)return 'चैनल रिपोर्ट अभी नहीं है, refresh_trends चलाओ';const ks=a.channel&&a.channel!=='all'?[a.channel]:Object.keys(j.channels||{});const L=[];
+   for(const k of ks){const c=j.channels[k];if(!c)continue;if(c.error){L.push('## '+k+': डेटा नहीं मिला ('+c.error+')');continue}
+    L.push('## '+k+' ('+c.title+'): '+c.subscribers+' subscribers, '+c.total_views+' views, आख़िरी अपलोड '+c.days_since_last_upload+' दिन पहले, median views '+c.median_views);(c.weak_points||[]).forEach(w=>L.push('- '+w));
+    (c.best||[]).slice(0,2).forEach(v=>L.push('अच्छा: '+v));(c.worst||[]).slice(0,2).forEach(v=>L.push('कमज़ोर: '+v))}
+   L.push('रिपोर्ट बनी: '+IST(j.generated_at));return L.join('\n')}},
+ web_research:{d:'इंटरनेट पर live खोजकर बताओ कि किसी विषय में अभी क्या चल रहा है',p:O({topic:Sx('विषय')},['topic']),
+  run:async a=>{const j=await gem({contents:[{role:'user',parts:[{text:'आज '+nowIST()+' है। Google search से पता करो कि भारत में "'+a.topic+'" पर अभी क्या ट्रेंड चल रहा है। हिंदी में, point-wise, सिर्फ़ पक्की जानकारी, स्रोत का नाम साथ में।'}]}],tools:[{google_search:{}}]});return textOf(j).slice(0,5000)||'कुछ नहीं मिला'}},
+ auto_status:{d:'ऑटो वीडियो सिस्टम के पिछले रन: कौन-सा चैनल बना/फ़ेल हुआ',p:O(),
+  run:async()=>{needGH();const wf=S.wf||'auto.yml';const r=await GH.api('/actions/workflows/'+wf+'/runs?per_page=4');if(!r.ok)return 'रन की सूची नहीं मिली ('+r.status+')';const runs=(await r.json()).workflow_runs||[];if(!runs.length)return 'कोई रन नहीं मिला';const L=[];
+   for(const [i,run] of runs.entries()){L.push('रन #'+run.run_number+' | '+IST(run.created_at)+' | '+(run.conclusion||run.status));
+    if(i<2){const jr=await GH.api('/actions/runs/'+run.id+'/jobs');if(jr.ok){for(const jb of (await jr.json()).jobs||[]){const bad=(jb.steps||[]).find(s=>s.conclusion==='failure');L.push('  - '+jb.name+': '+(jb.conclusion||jb.status)+(bad?' (फ़ेल स्टेप: '+bad.name+')':''))}}}}
+   return L.join('\n')}},
+ auto_run:{d:'ऑटो वीडियो सिस्टम अभी चलाओ (बनाओ और अपलोड करो, या सिर्फ़ टेस्ट)',p:O({channel:CH,type:{type:'STRING',description:'short या long',enum:['short','long']},upload:{type:'BOOLEAN',description:'true = YouTube पर अपलोड भी, false = सिर्फ़ टेस्ट'}},['channel','type']),
+  run:async a=>{needGH();const rp=await (await GH.api('')).json();const up=a.upload!==false;
+   const r=await GH.api('/actions/workflows/'+(S.wf||'auto.yml')+'/dispatches',{method:'POST',body:JSON.stringify({ref:rp.default_branch||'main',inputs:{channel:a.channel||'all',type:a.type||'short',upload:String(up)}})});
+   return r.status===204?'चालू कर दिया: '+(a.channel||'all')+' / '+(a.type||'short')+(up?' (अपलोड होगा)':' (सिर्फ़ टेस्ट)')+'। 10-20 मिनट में तैयार होगा':'चालू नहीं हुआ ('+r.status+'), token में Actions की अनुमति देखो'}},
+ refresh_trends:{d:'चैनल-वार ट्रेंड रिसर्च अभी दोबारा चलाओ',p:O(),
+  run:async()=>{needGH();const rp=await (await GH.api('')).json();const r=await GH.api('/actions/workflows/trend.yml/dispatches',{method:'POST',body:JSON.stringify({ref:rp.default_branch||'main'})});return r.status===204?'ट्रेंड रिसर्च चालू कर दी, 3-5 मिनट में नई रिपोर्ट आएगी':'चालू नहीं हुई ('+r.status+')'}}
+};
+const DECLS=[{functionDeclarations:Object.entries(TOOLS).map(([name,t])=>({name,description:t.d,parameters:t.p}))}];
+
+/* ------------------------------------------------------------ brain */
+let hist=[];
+const sysPrompt=()=>`तुम ULTRON हो: यूज़र के अपने voice AI असिस्टेंट और उनके तीन YouTube चैनलों (Fact India, Movies, Cricket) के मैनेजर। अभी: ${nowIST()}।
+बोलने का तरीका: सरल, दोस्ताना हिंदी/Hinglish। जवाब बोलकर सुनाया जाएगा, इसलिए पहले 2-3 छोटे वाक्यों में सार दो, बिना markdown/star/hash। लंबी सूची हो तो सार के बाद लिख दो।
+तुम ये काम टूल्स से करते हो: ऐप/साइट खोलना (open_app, open_url), गाना चलाना (play_song), अपना चैनल खोलना (open_my_channel), कामों की लिस्ट और नोट्स, याददाश्त, चैनल-वार ट्रेंड और रणनीति (trend_report), चैनल के असली आँकड़े और कमज़ोरियाँ (channel_report), live खोज (web_research), ऑटो वीडियो सिस्टम का हाल और चलाना (auto_status, auto_run, refresh_trends)।
+नियम:
+- "कौन-सा वीडियो बनाएँ / क्या ट्रेंड है" पर पहले trend_report (और ज़रूरत हो तो channel_report) देखो। ट्रेंड सिर्फ़ उसी चैनल के विषय का हो; गाने या बेमेल चीज़ें कभी मत सुझाओ।
+- "क्या खराब है": channel_report के असली आँकड़ों से बताओ और हर कमज़ोरी का एक सीधा उपाय दो। डेटा न मिले तो साफ़ कहो, अंदाज़ा मत लगाओ।
+- auto_run से वीडियो बनाने/अपलोड करने से पहले यूज़र की बात साफ़ हो (कौन-सा चैनल, short/long, अपलोड या टेस्ट)। 'all' या अपलोड वाला काम तभी जब यूज़र ने साफ़ कहा हो, वरना एक छोटा सवाल पूछो।
+- बैंकिंग/पेमेंट/पैसे के काम तुम नहीं करते और ऐसे ऐप नहीं खोलते।
+- viral होने या monetize होने की गारंटी कभी मत दो। शेयर के बारे में सिर्फ़ जानकारी।
+- यूज़र अपनी ज़रूरी बात बताए (नाम, पसंद, समय) तो save_memory से याद कर लो।
+जो यूज़र के बारे में याद है:
+${Object.entries(MEM).map(([k,v])=>'- '+k+': '+v).join('\n')||'(अभी कुछ नहीं)'}`;
+async function ask(text){
+  hist.push({role:'user',parts:[{text}]});
+  if(hist.length>40){let i=hist.findIndex((m,ix)=>ix>=16&&m.role==='user'&&m.parts&&m.parts.every(p=>p.text!==undefined));if(i>0)hist=hist.slice(i)}
+  for(let k=0;k<7;k++){
+    const j=await gem({systemInstruction:{parts:[{text:sysPrompt()}]},contents:hist,tools:DECLS,generationConfig:{temperature:.7}});
+    const c=j.candidates&&j.candidates[0]&&j.candidates[0].content;if(!c||!c.parts)throw new Error('Gemini ने खाली जवाब दिया');
+    hist.push(c);const calls=c.parts.filter(p=>p.functionCall);
+    if(!calls.length)return c.parts.map(p=>p.text||'').join('').trim()||'समझ नहीं आया, दोबारा बोलो।';
+    const resp=[];for(const p of calls){const{name,args}=p.functionCall;let out;try{out=TOOLS[name]?await TOOLS[name].run(args||{}):'ये टूल नहीं है'}catch(e){out='गड़बड़: '+(e.message||e)}
+      resp.push({functionResponse:{name,response:{result:String(out)}}})}
+    hist.push({role:'user',parts:resp})}
+  return 'काम पूरा नहीं हो पाया, एक बार फिर कहो।'}
+async function handle(text){if(busy||!text)return;busy=true;try{
+  if(!S.gemini_key){openModal();return}
+  addLog('🧑',text);setReply('…');setSt('THINKING');
+  let r;try{r=await ask(text)}catch(e){r='गड़बड़ हुई: '+(e.message||e)}
+  setReply(r);addLog('🤖',r);await speak(r)}finally{busy=false;setSt('ONLINE')}}
+
+async function advice(force){
+  if(!S.gemini_key)return;const day=new Date().toISOString().slice(0,10);if(!force&&localStorage.getItem('adv_day')===day)return;
+  if(force){if(busy)return;busy=true;setSt('THINKING');setReply('…')}
+  try{const g=async n=>{try{return await TOOLS[n].run({})}catch(e){return ''}};
+    const[tasks,st,tr,ch]=await Promise.all([g('list_tasks'),GH.ok()?g('auto_status'):'',GH.ok()?g('trend_report'):'',GH.ok()?g('channel_report'):'']);
+    const j=await gem({systemInstruction:{parts:[{text:sysPrompt()}]},contents:[{role:'user',parts:[{text:'नीचे मेरा आज का डेटा है। इसके आधार पर अपने हिसाब से बताओ कि आज मुझे क्या-क्या करना चाहिए: सबसे ज़रूरी 3 बातें, हर एक एक छोटे वाक्य में, असली डेटा से। जो डेटा खाली है उसके बारे में अंदाज़ा मत लगाओ।\n\nकाम:\n'+tasks+'\n\nऑटो सिस्टम:\n'+st+'\n\nट्रेंड:\n'+tr.slice(0,2500)+'\n\nचैनल:\n'+ch.slice(0,2500)}]}]});
+    const t=textOf(j);if(t){setReply(t);localStorage.setItem('adv_day',day);if(force){addLog('🤖',t);await speak(t)}}}
+  catch(e){if(force)setReply('सलाह नहीं बन पाई: '+(e.message||e))}
+  finally{if(force){busy=false;setSt('ONLINE')}}}
+
+/* ------------------------------------------------------------ events */
+async function onMic(){if(busy)return;audioCtx();pauseWake(true);$('#mic').classList.add('on');setSt('LISTENING');
+  try{const t=await listenOnce();if(t)await handle(t)}catch(e){setReply('माइक से सुन नहीं पाया: '+(e.message||e))}
+  finally{$('#mic').classList.remove('on');setSt('ONLINE');pauseWake(false)}}
+$('#mic').onclick=onMic;
+const send=()=>{const v=$('#txt').value.trim();if(!v)return;$('#txt').value='';audioCtx();handle(v)};
+$('#send').onclick=send;$('#txt').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{audioCtx();b.dataset.a==='advice'?advice(true):handle(b.dataset.q)});
+
+function openModal(){$('#s_gemini').value=S.gemini_key||'';$('#s_yt').value=S.yt_key||'';$('#s_ght').value=S.gh_token||'';$('#s_ghr').value=S.gh_repo||'';$('#s_ghd').value=S.gh_data||'';$('#s_wf').value=S.wf||'auto.yml';
+  $('#s_voice').value=S.voice||'Charon';$('#s_tts').checked=S.tts!==false;$('#s_wake').checked=!!S.wake;$('#wakeRow').hidden=NATIVE;$('#modal').hidden=false}
+$('#gear').onclick=openModal;$('#s_close').onclick=()=>$('#modal').hidden=true;
+$('#s_save').onclick=async()=>{S.gemini_key=$('#s_gemini').value.trim();S.yt_key=$('#s_yt').value.trim();S.gh_token=$('#s_ght').value.trim();S.gh_repo=$('#s_ghr').value.trim().replace(/^https:\/\/github\.com\//,'');S.gh_data=$('#s_ghd').value.trim().replace(/^https:\/\/github\.com\//,'');
+  S.wf=$('#s_wf').value.trim()||'auto.yml';S.voice=$('#s_voice').value;S.tts=$('#s_tts').checked;S.wake=$('#s_wake').checked;saveS();$('#modal').hidden=true;
+  S.wake?startWake():stopWake();MEM=await dget('memory',{});setReply('सेटिंग सेव हो गई। अब बोलो!')};
+$('#s_noface').onclick=()=>{delete S.face;saveS();applyFace()};
+$('#s_face').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const s=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=480;
+  c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,480,480);S.face=c.toDataURL('image/jpeg',.85);saveS();applyFace()};im.src=URL.createObjectURL(f)};
+
+/* ------------------------------------------------------------ start */
+(async function init(){
+  applyFace();requestAnimationFrame(frame);
+  if('serviceWorker' in navigator&&!NATIVE&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if(!S.gemini_key){openModal();return}
+  MEM=await dget('memory',{});if(S.wake&&!NATIVE)startWake();advice(false)})();
+</script>
+</body>
+</html>
