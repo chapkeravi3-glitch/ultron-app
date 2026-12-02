@@ -198,8 +198,9 @@ async function openExternal(url){
   const w=window.open(url,'_blank');if(!w){setReply($('#reply').textContent,'<br><a class="go" href="'+esc(url)+'" target="_blank" rel="noopener">▶ खोलो</a>');return 'blocked'}return true}
 
 /* ------------------------------------------------------------ gemini */
+async function fetchT(url,opt,ms){const c=new AbortController();const id=setTimeout(()=>c.abort(),ms||60000);try{return await fetch(url,{...opt,signal:c.signal})}catch(e){throw new Error(e.name==='AbortError'?'इंटरनेट बहुत धीमा, जवाब नहीं आया':'इंटरनेट/नेटवर्क में दिक्कत: '+(e.message||e))}finally{clearTimeout(id)}}
 async function gem(body){const ms=[...new Set([...(S.models||'').split(',').map(x=>x.trim()).filter(Boolean),'gemini-flash-latest','gemini-2.5-flash'])];let last='';
-  for(const m of ms){for(let a=0;a<2;a++){const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+S.gemini_key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  for(const m of ms){for(let a=0;a<2;a++){const r=await fetchT('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+S.gemini_key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},60000);
     if(r.ok)return r.json();last=r.status+' '+(await r.text()).slice(0,140);if([429,500,502,503,504].includes(r.status)){await sleep(2500*(a+1));continue}break}}
   throw new Error(last||'Gemini से जवाब नहीं मिला')}
 const textOf=j=>((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('').trim();
@@ -260,7 +261,8 @@ const TOOLS={
  refresh_trends:{d:'चैनल-वार ट्रेंड रिसर्च अभी दोबारा चलाओ',p:O(),
   run:async()=>{needGH();const rp=await (await GH.api('')).json();const r=await GH.api('/actions/workflows/trend.yml/dispatches',{method:'POST',body:JSON.stringify({ref:rp.default_branch||'main'})});return r.status===204?'ट्रेंड रिसर्च चालू कर दी, 3-5 मिनट में नई रिपोर्ट आएगी':'चालू नहीं हुई ('+r.status+')'}}
 };
-const DECLS=[{functionDeclarations:Object.entries(TOOLS).map(([name,t])=>({name,description:t.d,parameters:t.p}))}];
+const DECLS=[{functionDeclarations:Object.entries(TOOLS).map(([name,t])=>{const d={name,description:t.d};
+  if(t.p&&Object.keys(t.p.properties||{}).length){d.parameters={type:'OBJECT',properties:t.p.properties};if((t.p.required||[]).length)d.parameters.required=t.p.required}return d})}];
 
 /* ------------------------------------------------------------ brain */
 let hist=[];
@@ -290,7 +292,7 @@ async function ask(text){
   return 'काम पूरा नहीं हो पाया, एक बार फिर कहो।'}
 async function handle(text){if(busy||!text)return;busy=true;try{
   if(!S.gemini_key){openModal();return}
-  addLog('🧑',text);setReply('…');setSt('THINKING');
+  addLog('🧑',text);setReply('सोच रहा हूँ…');setSt('THINKING');
   let r;try{r=await ask(text)}catch(e){r='गड़बड़ हुई: '+(e.message||e)}
   setReply(r);addLog('🤖',r);await speak(r)}finally{busy=false;setSt('ONLINE')}}
 
@@ -318,7 +320,7 @@ function openModal(){$('#s_gemini').value=S.gemini_key||'';$('#s_yt').value=S.yt
 $('#gear').onclick=openModal;$('#s_close').onclick=()=>$('#modal').hidden=true;
 $('#s_save').onclick=async()=>{S.gemini_key=$('#s_gemini').value.trim();S.yt_key=$('#s_yt').value.trim();S.gh_token=$('#s_ght').value.trim();S.gh_repo=$('#s_ghr').value.trim().replace(/^https:\/\/github\.com\//,'');S.gh_data=$('#s_ghd').value.trim().replace(/^https:\/\/github\.com\//,'');
   S.wf=$('#s_wf').value.trim()||'auto.yml';S.voice=$('#s_voice').value;S.tts=$('#s_tts').checked;S.wake=$('#s_wake').checked;saveS();$('#modal').hidden=true;
-  S.wake?startWake():stopWake();MEM=await dget('memory',{});setReply('सेटिंग सेव हो गई। अब बोलो!')};
+  S.wake?startWake():stopWake();setReply('सेटिंग सेव हो गई। अब बोलो!');dget('memory',{}).then(m=>{MEM=m})};
 $('#s_noface').onclick=()=>{delete S.face;saveS();applyFace()};
 $('#s_face').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const s=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=480;
   c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,480,480);S.face=c.toDataURL('image/jpeg',.85);saveS();applyFace()};im.src=URL.createObjectURL(f)};
