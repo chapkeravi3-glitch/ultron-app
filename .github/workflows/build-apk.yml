@@ -30,6 +30,18 @@ jobs:
           echo "ANDROID_HOME=$ANDROID_HOME"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
+      - name: ऐप की फ़ाइलें docs फ़ोल्डर में जाँचो
+        run: |
+          mkdir -p docs
+          for f in index.html manifest.webmanifest sw.js icon-192.png icon-512.png; do
+            if [ ! -f "docs/$f" ] && [ -f "$f" ]; then mv "$f" "docs/$f"; echo "मुख्य फ़ोल्डर से docs में ले गया: $f"; fi
+          done
+          echo "--- docs में ये फ़ाइलें हैं:"; ls -la docs
+          if [ ! -f docs/index.html ]; then
+            echo "❌ index.html नहीं मिली। repo में इसकी जगह:"; find . -name "index.html" -not -path "./node_modules/*" | head
+            exit 1
+          fi
+
       - name: Capacitor जोड़ो
         run: |
           npm install
