@@ -139,9 +139,14 @@ function applyFace(){if(S.face){$('#faceimg').src=S.face;$('#face').hidden=false
 function clean(t){t=t.replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/https?:\/\/\S+/g,'').replace(/[*_#`>|]/g,' ').replace(/\s+/g,' ').trim();
   if(t.length>600){const c=Math.max(t.lastIndexOf('।',600),t.lastIndexOf('.',600));t=c>150?t.slice(0,c+1):t.slice(0,600)}return t}
 async function geminiTTS(text){
-  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+(S.tts_model||'gemini-2.5-flash-preview-tts')+':generateContent?key='+S.gemini_key,{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({contents:[{parts:[{text:'Read in natural, warm, conversational Hindi like a friendly human storyteller. Smooth, never robotic:\n\n'+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:S.voice||'Charon'}}}}})});
-  if(!r.ok)throw new Error('tts '+r.status);const j=await r.json();const p=j.candidates[0].content.parts.find(x=>x.inlineData);if(!p)throw new Error('no audio');return p.inlineData.data}
+  const body=JSON.stringify({contents:[{parts:[{text:'Read in natural, warm, conversational Hindi like a friendly human storyteller. Smooth, never robotic:\n\n'+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:S.voice||'Charon'}}}}});
+  const tried=new Set();let err='';
+  const go=async m=>{tried.add(m);try{const r=await fetchT('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+S.gemini_key,{method:'POST',headers:{'Content-Type':'application/json'},body},60000);
+    if(!r.ok){err=m+' '+r.status;return null}const j=await r.json();const p=j.candidates&&j.candidates[0]&&j.candidates[0].content.parts.find(x=>x.inlineData);
+    if(!p)return null;if(S.tts_ok!==m){S.tts_ok=m;saveS()}return p.inlineData.data}catch(e){err=e.message;return null}};
+  for(const m of [...new Set([S.tts_ok,S.tts_model,'gemini-2.5-flash-preview-tts'].filter(Boolean))]){const x=await go(m);if(x)return x}
+  for(const m of (await listModels()).filter(n=>/tts/.test(n)&&!tried.has(n)).slice(0,3)){const x=await go(m);if(x)return x}
+  throw new Error('tts: '+err)}
 function playPCM(b64){const bin=atob(b64),n=bin.length>>1,f=new Float32Array(n);
   for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>=32768)v-=65536;f[i]=v/32768}
   const c=audioCtx(),buf=c.createBuffer(1,n,24000);buf.copyToChannel(f,0);const s=c.createBufferSource();s.buffer=buf;
@@ -199,10 +204,23 @@ async function openExternal(url){
 
 /* ------------------------------------------------------------ gemini */
 async function fetchT(url,opt,ms){const c=new AbortController();const id=setTimeout(()=>c.abort(),ms||60000);try{return await fetch(url,{...opt,signal:c.signal})}catch(e){throw new Error(e.name==='AbortError'?'इंटरनेट बहुत धीमा, जवाब नहीं आया':'इंटरनेट/नेटवर्क में दिक्कत: '+(e.message||e))}finally{clearTimeout(id)}}
-async function gem(body){const ms=[...new Set([...(S.models||'').split(',').map(x=>x.trim()).filter(Boolean),'gemini-flash-latest','gemini-2.5-flash'])];let last='';
-  for(const m of ms){for(let a=0;a<2;a++){const r=await fetchT('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+S.gemini_key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},60000);
-    if(r.ok)return r.json();last=r.status+' '+(await r.text()).slice(0,140);if([429,500,502,503,504].includes(r.status)){await sleep(2500*(a+1));continue}break}}
-  throw new Error(last||'Gemini से जवाब नहीं मिला')}
+const errMsg=t=>{try{const j=JSON.parse(t);return(j.error&&j.error.message)||t}catch(e){return t}};
+let _models=null;
+async function listModels(){if(_models)return _models;try{const r=await fetchT('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key='+S.gemini_key,{},30000);
+  if(!r.ok)return _models=[];const j=await r.json();_models=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/',''))}catch(e){_models=[]}return _models}
+async function flashList(){const skip=/image|tts|audio|live|embedding|vision|robotics|computer|native|thinking|learnlm|gemma|aqa/,ver=n=>{const m=n.match(/gemini-(\d+(?:\.\d+)?)/);return m?parseFloat(m[1]):0};
+  return(await listModels()).filter(n=>/flash/.test(n)&&!skip.test(n)).sort((a,b)=>{const ua=/preview|exp|-0/.test(a),ub=/preview|exp|-0/.test(b);if(ua!==ub)return ua?1:-1;const la=/lite/.test(a),lb=/lite/.test(b);if(la!==lb)return la?1:-1;return ver(b)-ver(a)})}
+async function gem(body){
+  const errs=[],tried=new Set();
+  const attempt=async m=>{tried.add(m);for(let a=0;a<2;a++){
+    const r=await fetchT('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+S.gemini_key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},60000);
+    if(r.ok){if(S.model_ok!==m){S.model_ok=m;saveS()}return r.json()}
+    errs.push(m+' → '+r.status+': '+errMsg(await r.text()).slice(0,110));
+    if([429,500,502,503,504].includes(r.status)&&a===0){await sleep(3000);continue}break}return null};
+  const first=[S.model_ok,...(S.models||'').split(','),'gemini-flash-latest','gemini-flash-lite-latest'].map(x=>(x||'').trim()).filter(Boolean);
+  for(const m of [...new Set(first)]){const j=await attempt(m);if(j)return j}
+  for(const m of (await flashList()).filter(n=>!tried.has(n)).slice(0,4)){const j=await attempt(m);if(j)return j}
+  throw new Error(errs.slice(0,4).join(' | ')||'Gemini से जवाब नहीं मिला')}
 const textOf=j=>((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('').trim();
 
 /* ------------------------------------------------------------ tools */
