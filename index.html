@@ -29,6 +29,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 .glass{background:rgba(14,24,44,.66);border:1px solid rgba(76,195,255,.28);border-radius:16px;padding:14px 16px;backdrop-filter:blur(8px);box-shadow:0 0 24px rgba(30,144,255,.12);line-height:1.45}
 .glass a{color:var(--o);font-weight:600}
 #reply{min-height:64px;word-break:break-word}
+.brain{font-size:13px;color:#7f9cc8;margin-top:8px}
 .go{display:inline-block;margin-top:8px;padding:8px 14px;border:1px solid var(--o);border-radius:12px;background:rgba(255,138,31,.15);color:#ffe7c7;text-decoration:none}
 #chips{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
 .chip{padding:11px 6px;border-radius:14px;border:1px solid rgba(255,138,31,.55);background:linear-gradient(180deg,rgba(255,138,31,.16),rgba(14,24,44,.7));font:12px Orbitron,sans-serif;letter-spacing:.5px;color:#ffe7c7}
@@ -79,6 +80,10 @@ small{color:#7f9cc8;display:block;margin-top:3px;font-size:14px}
   <h3>SETTING</h3>
   <label>Gemini API key (ज़रूरी, मुफ़्त)</label><input id="s_gemini" type="password" placeholder="AIza...">
   <small>aistudio.google.com/apikey से बनाओ</small>
+  <label>दूसरी Gemini key (वैकल्पिक, नए Google प्रोजेक्ट से)</label><input id="s_gemini2" type="password" placeholder="AIza...">
+  <label>Groq key (वैकल्पिक, Meta का Llama)</label><input id="s_groq" type="password" placeholder="gsk_...">
+  <label>OpenRouter key (वैकल्पिक)</label><input id="s_or" type="password" placeholder="sk-or-...">
+  <small>कोई एक AI की सीमा भर जाए तो ऐप अपने-आप अगले पर चला जाएगा। सब भर जाएँ तब भी बुनियादी आदेश (ऐप खोलो, गाना लगाओ, काम जोड़ो) चलते रहेंगे।</small>
   <label>YouTube Data API key (गाना ढूँढने के लिए)</label><input id="s_yt" type="password" placeholder="AIza...">
   <label>GitHub token (चैनल, ऑटो सिस्टम और याददाश्त के लिए)</label><input id="s_ght" type="password" placeholder="github_pat_...">
   <label>ऑटो वीडियो वाली repository</label><input id="s_ghr" type="text" placeholder="आपका-नाम/yt-auto-bot">
@@ -139,13 +144,14 @@ function applyFace(){if(S.face){$('#faceimg').src=S.face;$('#face').hidden=false
 function clean(t){t=t.replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/https?:\/\/\S+/g,'').replace(/[*_#`>|]/g,' ').replace(/\s+/g,' ').trim();
   if(t.length>600){const c=Math.max(t.lastIndexOf('।',600),t.lastIndexOf('.',600));t=c>150?t.slice(0,c+1):t.slice(0,600)}return t}
 async function geminiTTS(text){
+  const K=(isCool('gemini1')&&S.gemini_key2)?S.gemini_key2:(S.gemini_key||S.gemini_key2);
   const body=JSON.stringify({contents:[{parts:[{text:'Read in natural, warm, conversational Hindi like a friendly human storyteller. Smooth, never robotic:\n\n'+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:S.voice||'Charon'}}}}});
   const tried=new Set();let err='';
-  const go=async m=>{tried.add(m);try{const r=await fetchT('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+S.gemini_key,{method:'POST',headers:{'Content-Type':'application/json'},body},60000);
+  const go=async m=>{tried.add(m);try{const r=await fetchT('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+K,{method:'POST',headers:{'Content-Type':'application/json'},body},60000);
     if(!r.ok){err=m+' '+r.status;return null}const j=await r.json();const p=j.candidates&&j.candidates[0]&&j.candidates[0].content.parts.find(x=>x.inlineData);
     if(!p)return null;if(S.tts_ok!==m){S.tts_ok=m;saveS()}return p.inlineData.data}catch(e){err=e.message;return null}};
-  for(const m of [...new Set([S.tts_ok,S.tts_model,'gemini-2.5-flash-preview-tts'].filter(Boolean))]){const x=await go(m);if(x)return x}
-  for(const m of (await listModels()).filter(n=>/tts/.test(n)&&!tried.has(n)).slice(0,3)){const x=await go(m);if(x)return x}
+  for(const m of [...new Set([S.tts_ok,S.tts_model,'gemini-2.5-flash-preview-tts'].filter(Boolean))]){const x=await go(m);if(x)return x;if(/429/.test(err))throw new Error('tts: '+err)}
+  for(const m of (await listModels(K)).filter(n=>/tts/.test(n)&&!tried.has(n)).slice(0,3)){const x=await go(m);if(x)return x;if(/429/.test(err))break}
   throw new Error('tts: '+err)}
 function playPCM(b64){const bin=atob(b64),n=bin.length>>1,f=new Float32Array(n);
   for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>=32768)v-=65536;f[i]=v/32768}
@@ -155,7 +161,7 @@ function playPCM(b64){const bin=atob(b64),n=bin.length>>1,f=new Float32Array(n);
 function deviceTTS(text){return new Promise(res=>{if(!window.speechSynthesis)return res();speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='hi-IN';
   const v=speechSynthesis.getVoices().find(x=>x.lang&&x.lang.toLowerCase().startsWith('hi'));if(v)u.voice=v;fake=true;u.onend=u.onerror=()=>{fake=false;res()};speechSynthesis.speak(u)})}
 async function speak(text){text=clean(text);if(!text)return;pauseWake(true);setSt('SPEAKING');
-  try{if(S.tts!==false&&S.gemini_key)await playPCM(await geminiTTS(text));else await deviceTTS(text)}catch(e){an=null;await deviceTTS(text)}
+  try{if(S.tts!==false&&(S.gemini_key||S.gemini_key2))await playPCM(await geminiTTS(text));else await deviceTTS(text)}catch(e){an=null;await deviceTTS(text)}
   setSt('ONLINE');pauseWake(false)}
 
 /* ------------------------------------------------------------ voice in */
@@ -205,21 +211,23 @@ async function openExternal(url){
 /* ------------------------------------------------------------ gemini */
 async function fetchT(url,opt,ms){const c=new AbortController();const id=setTimeout(()=>c.abort(),ms||60000);try{return await fetch(url,{...opt,signal:c.signal})}catch(e){throw new Error(e.name==='AbortError'?'इंटरनेट बहुत धीमा, जवाब नहीं आया':'इंटरनेट/नेटवर्क में दिक्कत: '+(e.message||e))}finally{clearTimeout(id)}}
 const errMsg=t=>{try{const j=JSON.parse(t);return(j.error&&j.error.message)||t}catch(e){return t}};
-let _models=null;
-async function listModels(){if(_models)return _models;try{const r=await fetchT('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key='+S.gemini_key,{},30000);
-  if(!r.ok)return _models=[];const j=await r.json();_models=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/',''))}catch(e){_models=[]}return _models}
-async function flashList(){const skip=/image|tts|audio|live|embedding|vision|robotics|computer|native|thinking|learnlm|gemma|aqa/,ver=n=>{const m=n.match(/gemini-(\d+(?:\.\d+)?)/);return m?parseFloat(m[1]):0};
-  return(await listModels()).filter(n=>/flash/.test(n)&&!skip.test(n)).sort((a,b)=>{const ua=/preview|exp|-0/.test(a),ub=/preview|exp|-0/.test(b);if(ua!==ub)return ua?1:-1;const la=/lite/.test(a),lb=/lite/.test(b);if(la!==lb)return la?1:-1;return ver(b)-ver(a)})}
-async function gem(body){
-  const errs=[],tried=new Set();
+const _models={};
+async function listModels(key){if(_models[key])return _models[key];try{const r=await fetchT('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key='+key,{},30000);
+  if(!r.ok)return _models[key]=[];const j=await r.json();_models[key]=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/',''))}catch(e){_models[key]=[]}return _models[key]}
+async function flashList(key){const skip=/image|tts|audio|live|embedding|vision|robotics|computer|native|thinking|learnlm|gemma|aqa/,ver=n=>{const m=n.match(/gemini-(\d+(?:\.\d+)?)/);return m?parseFloat(m[1]):0};
+  return(await listModels(key)).filter(n=>/flash/.test(n)&&!skip.test(n)).sort((a,b)=>{const ua=/preview|exp|-0/.test(a),ub=/preview|exp|-0/.test(b);if(ua!==ub)return ua?1:-1;const la=/lite/.test(a),lb=/lite/.test(b);if(la!==lb)return la?1:-1;return ver(b)-ver(a)})}
+const gkey=kid=>kid==='gemini2'?S.gemini_key2:S.gemini_key;
+async function gem(body,kid){
+  kid=kid||'gemini1';const key=gkey(kid),mk='model_ok_'+kid,errs=[],tried=new Set();let n429=0;
   const attempt=async m=>{tried.add(m);for(let a=0;a<2;a++){
-    const r=await fetchT('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+S.gemini_key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},60000);
-    if(r.ok){if(S.model_ok!==m){S.model_ok=m;saveS()}return r.json()}
+    const r=await fetchT('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},60000);
+    if(r.ok){if(S[mk]!==m){S[mk]=m;saveS()}return r.json()}
     errs.push(m+' → '+r.status+': '+errMsg(await r.text()).slice(0,110));
-    if([429,500,502,503,504].includes(r.status)&&a===0){await sleep(3000);continue}break}return null};
-  const first=[S.model_ok,...(S.models||'').split(','),'gemini-flash-latest','gemini-flash-lite-latest'].map(x=>(x||'').trim()).filter(Boolean);
+    if(r.status===429){if(++n429>=2)throw new Error(errs.join(' | '));break}
+    if([500,502,503,504].includes(r.status)&&a===0){await sleep(3000);continue}break}return null};
+  const first=[S[mk],...(S.models||'').split(','),'gemini-flash-latest','gemini-flash-lite-latest'].map(x=>(x||'').trim()).filter(Boolean);
   for(const m of [...new Set(first)]){const j=await attempt(m);if(j)return j}
-  for(const m of (await flashList()).filter(n=>!tried.has(n)).slice(0,4)){const j=await attempt(m);if(j)return j}
+  for(const m of (await flashList(key)).filter(n=>!tried.has(n)).slice(0,4)){const j=await attempt(m);if(j)return j}
   throw new Error(errs.slice(0,4).join(' | ')||'Gemini से जवाब नहीं मिला')}
 const textOf=j=>((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('').trim();
 
@@ -266,7 +274,7 @@ const TOOLS={
     (c.best||[]).slice(0,2).forEach(v=>L.push('अच्छा: '+v));(c.worst||[]).slice(0,2).forEach(v=>L.push('कमज़ोर: '+v))}
    L.push('रिपोर्ट बनी: '+IST(j.generated_at));return L.join('\n')}},
  web_research:{d:'इंटरनेट पर live खोजकर बताओ कि किसी विषय में अभी क्या चल रहा है',p:O({topic:Sx('विषय')},['topic']),
-  run:async a=>{const j=await gem({contents:[{role:'user',parts:[{text:'आज '+nowIST()+' है। Google search से पता करो कि भारत में "'+a.topic+'" पर अभी क्या ट्रेंड चल रहा है। हिंदी में, point-wise, सिर्फ़ पक्की जानकारी, स्रोत का नाम साथ में।'}]}],tools:[{google_search:{}}]});return textOf(j).slice(0,5000)||'कुछ नहीं मिला'}},
+  run:async a=>await gemSearch(a.topic)},
  auto_status:{d:'ऑटो वीडियो सिस्टम के पिछले रन: कौन-सा चैनल बना/फ़ेल हुआ',p:O(),
   run:async()=>{needGH();const wf=S.wf||'auto.yml';const r=await GH.api('/actions/workflows/'+wf+'/runs?per_page=4');if(!r.ok)return 'रन की सूची नहीं मिली ('+r.status+')';const runs=(await r.json()).workflow_runs||[];if(!runs.length)return 'कोई रन नहीं मिला';const L=[];
    for(const [i,run] of runs.entries()){L.push('रन #'+run.run_number+' | '+IST(run.created_at)+' | '+(run.conclusion||run.status));
@@ -282,8 +290,8 @@ const TOOLS={
 const DECLS=[{functionDeclarations:Object.entries(TOOLS).map(([name,t])=>{const d={name,description:t.d};
   if(t.p&&Object.keys(t.p.properties||{}).length){d.parameters={type:'OBJECT',properties:t.p.properties};if((t.p.required||[]).length)d.parameters.required=t.p.required}return d})}];
 
-/* ------------------------------------------------------------ brain */
-let hist=[];
+/* ------------------------------------------------------------ brain: कई AI, एक के बाद एक */
+let chat=[],lastBrain='';
 const sysPrompt=()=>`तुम ULTRON हो: यूज़र के अपने voice AI असिस्टेंट और उनके तीन YouTube चैनलों (Fact India, Movies, Cricket) के मैनेजर। अभी: ${nowIST()}।
 बोलने का तरीका: सरल, दोस्ताना हिंदी/Hinglish। जवाब बोलकर सुनाया जाएगा, इसलिए पहले 2-3 छोटे वाक्यों में सार दो, बिना markdown/star/hash। लंबी सूची हो तो सार के बाद लिख दो।
 तुम ये काम टूल्स से करते हो: ऐप/साइट खोलना (open_app, open_url), गाना चलाना (play_song), अपना चैनल खोलना (open_my_channel), कामों की लिस्ट और नोट्स, याददाश्त, चैनल-वार ट्रेंड और रणनीति (trend_report), चैनल के असली आँकड़े और कमज़ोरियाँ (channel_report), live खोज (web_research), ऑटो वीडियो सिस्टम का हाल और चलाना (auto_status, auto_run, refresh_trends)।
@@ -296,31 +304,121 @@ const sysPrompt=()=>`तुम ULTRON हो: यूज़र के अपन�
 - यूज़र अपनी ज़रूरी बात बताए (नाम, पसंद, समय) तो save_memory से याद कर लो।
 जो यूज़र के बारे में याद है:
 ${Object.entries(MEM).map(([k,v])=>'- '+k+': '+v).join('\n')||'(अभी कुछ नहीं)'}`;
-async function ask(text){
-  hist.push({role:'user',parts:[{text}]});
-  if(hist.length>40){let i=hist.findIndex((m,ix)=>ix>=16&&m.role==='user'&&m.parts&&m.parts.every(p=>p.text!==undefined));if(i>0)hist=hist.slice(i)}
+
+const cool=()=>{try{return JSON.parse(localStorage.getItem('cool')||'{}')}catch(e){return {}}};
+const isCool=id=>(cool()[id]||0)>Date.now();
+function setCool(p,e){const m=String(e&&e.message||e);let sec=120;
+  if(/429|quota|rate.?limit|exhausted/i.test(m))sec=/per ?day|daily|PerDay/i.test(m)?6*3600:300;
+  else if(/401|403|invalid|api key|permission|unauthor/i.test(m))sec=3600;
+  else if(/503|overload|demand|धीमा|नेटवर्क/i.test(m))sec=60;
+  const c=cool();c[p.id]=Date.now()+sec*1000;localStorage.setItem('cool',JSON.stringify(c))}
+function clearCool(p){const c=cool();if(c[p.id]){delete c[p.id];localStorage.setItem('cool',JSON.stringify(c))}}
+function brains(){const a=[];if(S.gemini_key)a.push({id:'gemini1',name:'Gemini',type:'g'});if(S.gemini_key2)a.push({id:'gemini2',name:'Gemini (दूसरी key)',type:'g'});
+  if(S.groq_key)a.push({id:'groq',name:'Groq (Llama)',type:'o'});if(S.or_key)a.push({id:'openrouter',name:'OpenRouter',type:'o'});return a}
+const brainOrder=()=>{const all=brains();return[...all.filter(p=>!isCool(p.id)),...all.filter(p=>isCool(p.id))]};
+const brainTag=()=>lastBrain?'<div class="brain">🧠 '+esc(lastBrain)+'</div>':'';
+
+/* --- Gemini */
+async function geminiAsk(kid,sys,text){
+  const contents=[...chat.slice(-14).map(h=>({role:h.role==='assistant'?'model':'user',parts:[{text:h.text}]})),{role:'user',parts:[{text}]}];
   for(let k=0;k<7;k++){
-    const j=await gem({systemInstruction:{parts:[{text:sysPrompt()}]},contents:hist,tools:DECLS,generationConfig:{temperature:.7}});
+    const j=await gem({systemInstruction:{parts:[{text:sys}]},contents,tools:DECLS,generationConfig:{temperature:.7}},kid);
     const c=j.candidates&&j.candidates[0]&&j.candidates[0].content;if(!c||!c.parts)throw new Error('Gemini ने खाली जवाब दिया');
-    hist.push(c);const calls=c.parts.filter(p=>p.functionCall);
+    contents.push(c);const calls=c.parts.filter(p=>p.functionCall);
     if(!calls.length)return c.parts.map(p=>p.text||'').join('').trim()||'समझ नहीं आया, दोबारा बोलो।';
     const resp=[];for(const p of calls){const{name,args}=p.functionCall;let out;try{out=TOOLS[name]?await TOOLS[name].run(args||{}):'ये टूल नहीं है'}catch(e){out='गड़बड़: '+(e.message||e)}
       resp.push({functionResponse:{name,response:{result:String(out)}}})}
-    hist.push({role:'user',parts:resp})}
+    contents.push({role:'user',parts:resp})}
   return 'काम पूरा नहीं हो पाया, एक बार फिर कहो।'}
+
+/* --- OpenAI जैसे API (Groq, OpenRouter): Llama वगैरह */
+const low=x=>{if(Array.isArray(x))return x.map(low);if(x&&typeof x==='object'){const o={};for(const k in x)o[k]=(k==='type'&&typeof x[k]==='string')?x[k].toLowerCase():low(x[k]);return o}return x};
+const OAI_TOOLS=Object.entries(TOOLS).map(([name,t])=>({type:'function',function:{name,description:t.d,
+  parameters:Object.keys((t.p&&t.p.properties)||{}).length?low({type:'OBJECT',properties:t.p.properties,required:t.p.required||[]}):{type:'object',properties:{}}}}));
+const OAI={
+ groq:{name:'Groq',url:'https://api.groq.com/openai/v1',key:()=>S.groq_key,
+  async models(){const pref=[S.groq_ok,'llama-3.3-70b-versatile','llama-3.1-8b-instant'].filter(Boolean);
+   try{const r=await fetchT(this.url+'/models',{headers:{Authorization:'Bearer '+this.key()}},20000);if(r.ok){const j=await r.json();
+     const extra=(j.data||[]).map(m=>m.id).filter(id=>/llama|gemma|qwen|mixtral|mistral|gpt-oss/i.test(id)&&!/guard|whisper|tts|vision|distil|embed/i.test(id));return[...new Set([...pref,...extra])].slice(0,5)}}catch(e){}
+   return[...new Set(pref)]}},
+ openrouter:{name:'OpenRouter',url:'https://openrouter.ai/api/v1',key:()=>S.or_key,hdr:{'X-Title':'Ultron'},
+  async models(){try{const r=await fetchT(this.url+'/models',{},20000);if(r.ok){const j=await r.json();
+     const free=(j.data||[]).filter(m=>/:free$/.test(m.id)&&(m.supported_parameters||[]).includes('tools')).map(m=>m.id);
+     const rank=id=>/llama.*(70b|405b)/i.test(id)?0:/llama|gemma|qwen|mistral|deepseek/i.test(id)?1:2;free.sort((a,b)=>rank(a)-rank(b));
+     if(free.length)return[S.or_ok,...free].filter(Boolean).filter((x,i,ar)=>ar.indexOf(x)===i).slice(0,5)}}catch(e){}
+   return[S.or_ok,'meta-llama/llama-3.3-70b-instruct:free'].filter(Boolean)}}
+};
+async function oaiLoop(P,id,model,msgs,withTools){
+  for(let k=0;k<6;k++){
+    const body={model,messages:msgs,temperature:.5};if(withTools){body.tools=OAI_TOOLS;body.tool_choice='auto'}
+    const r=await fetchT(P.url+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+P.key(),...(P.hdr||{})},body:JSON.stringify(body)},60000);
+    if(!r.ok){const t=await r.text();if(withTools&&r.status===400&&/tool|function/i.test(t)){withTools=false;continue}
+      throw new Error(P.name+' '+model+' → '+r.status+': '+errMsg(t).slice(0,120))}
+    const j=await r.json();const m=j.choices&&j.choices[0]&&j.choices[0].message;if(!m)throw new Error(P.name+': खाली जवाब');
+    if(m.tool_calls&&m.tool_calls.length){msgs.push({role:'assistant',content:m.content||null,tool_calls:m.tool_calls});
+      for(const c of m.tool_calls){let a={};try{a=JSON.parse(c.function.arguments||'{}')}catch(e){}let out;
+        try{out=TOOLS[c.function.name]?await TOOLS[c.function.name].run(a):'ये टूल नहीं है'}catch(e){out='गड़बड़: '+(e.message||e)}
+        msgs.push({role:'tool',tool_call_id:c.id,content:String(out)})}continue}
+    S[id==='groq'?'groq_ok':'or_ok']=model;saveS();
+    return(m.content||'').trim()||'समझ नहीं आया, दोबारा कहो।'}
+  return 'काम पूरा नहीं हो पाया, एक बार फिर कहो।'}
+async function oaiAsk(id,sys,text,withTools){
+  const P=OAI[id],msgs=[{role:'system',content:sys},...chat.slice(-12).map(h=>({role:h.role,content:h.text})),{role:'user',content:text}];let last='';
+  for(const m of await P.models()){
+    try{return await oaiLoop(P,id,m,msgs.slice(),withTools)}
+    catch(e){last=e.message;if(/ 429|401|403|quota|rate.?limit|api key/i.test(' '+last))throw e}}
+  throw new Error(last||P.name+': कोई मॉडल नहीं चला')}
+
+/* --- बिना AI के बुनियादी आदेश */
+const chOf=s=>/क्रिकेट|cricket/i.test(s)?'cricket':/मूवी|movie|फिल्म|फ़िल्म/i.test(s)?'movies':/फैक्ट|फ़ैक्ट|fact/i.test(s)?'fact':'all';
+const APPN={youtube:/youtube|यूट्यूब|यू ट्यूब|यूटयूब/i,facebook:/facebook|फेसबुक|फ़ेसबुक|फेस बुक/i,whatsapp:/whatsapp|व्हाट्सएप|व्हाट्सऐप|वॉट्सऐप|व्हाट्स ऐप/i,instagram:/instagram|इंस्टाग्राम|इंस्टा/i,
+  gmail:/gmail|जीमेल/i,maps:/maps|मैप्स|नक्शा/i,telegram:/telegram|टेलीग्राम/i,chrome:/chrome|क्रोम/i,spotify:/spotify|स्पॉटिफाई/i,settings:/settings|सेटिंग/i};
+async function offline(t){
+  const s=String(t).trim(),has=r=>r.test(s);
+  if(has(/ऑटो|auto/i)&&has(/हाल|status|स्टेटस|फ़ेल|फेल/i))return await TOOLS.auto_status.run({});
+  if(has(/ट्रेंड|trend/i))return await TOOLS.trend_report.run({channel:chOf(s)});
+  if(has(/चैनल|channel/i)&&has(/हाल|कमज़ोर|कमजोर|stats|आँकड़े|आंकड़े/i))return await TOOLS.channel_report.run({channel:chOf(s)});
+  if(has(/गाना|गाने|गीत|song|सुनाओ|बजाओ/i)){const q=s.replace(/गाना|गाने|गीत|song|सुनाओ|बजाओ|लगाओ|चलाओ|चला दो|लगा दो|कोई|एक|दो|का|के|की|play|youtube|यूट्यूब|पर|अल्ट्रॉन|ultron/gi,' ').replace(/\s+/g,' ').trim();
+    return await TOOLS.play_song.run({query:q||'latest hindi songs'})}
+  const m1=s.match(/(?:काम|task|टास्क)\s*(?:जोड़ो|जोड़ दो|जोड़|add|लिखो)\s*[:\-]?\s*(.+)/i);if(m1)return await TOOLS.add_task.run({task:m1[1].trim()});
+  if(has(/काम/)&&has(/दिखाओ|बताओ|लिस्ट|list/i))return await TOOLS.list_tasks.run({});
+  if(has(/चैनल|channel/i)&&has(/खोल|open/i)){const c=chOf(s);return await TOOLS.open_my_channel.run({channel:c==='all'?'fact':c})}
+  if(has(/खोल|open|चालू करो|चलाओ|start/i)){for(const k in APPN)if(APPN[k].test(s))return await TOOLS.open_app.run({app_name:k})}
+  return null}
+
+/* --- सबको एक के बाद एक आज़माओ */
+async function runBrain(p,sys,text){return p.type==='g'?await geminiAsk(p.id,sys,text):await oaiAsk(p.id,sys,text,true)}
+async function ask(text){
+  const sys=sysPrompt(),errs=[];
+  for(const p of brainOrder()){
+    try{const r=await runBrain(p,sys,text);clearCool(p);lastBrain=p.name;chat.push({role:'user',text},{role:'assistant',text:r});if(chat.length>30)chat=chat.slice(-24);return r}
+    catch(e){errs.push(p.name+' → '+String(e.message||e).slice(0,150));setCool(p,e)}}
+  const o=await offline(text);
+  if(o){lastBrain='बिना AI (बुनियादी आदेश)';chat.push({role:'user',text},{role:'assistant',text:o});return o+'\n\n(अभी कोई AI नहीं चल रहा, इसलिए बुनियादी आदेश से किया)'}
+  throw new Error(errs.join(' | ')||'कोई AI नहीं जुड़ा, ⚙️ में key डालो')}
+async function plainAsk(sys,text){
+  for(const p of brainOrder()){
+    try{let t;if(p.type==='g')t=textOf(await gem({systemInstruction:{parts:[{text:sys}]},contents:[{role:'user',parts:[{text}]}]},p.id));else t=await oaiAsk(p.id,sys,text,false);
+      if(t){clearCool(p);lastBrain=p.name;return t}}catch(e){setCool(p,e)}}
+  throw new Error('कोई AI अभी नहीं चल रहा')}
+async function gemSearch(topic){
+  const body={contents:[{role:'user',parts:[{text:'आज '+nowIST()+' है। Google search से पता करो कि भारत में "'+topic+'" पर अभी क्या ट्रेंड चल रहा है। हिंदी में, point-wise, सिर्फ़ पक्की जानकारी, स्रोत का नाम साथ में।'}]}],tools:[{google_search:{}}]};
+  for(const p of brainOrder().filter(x=>x.type==='g')){try{const t=textOf(await gem(body,p.id)).slice(0,5000);if(t)return t}catch(e){setCool(p,e)}}
+  return 'इंटरनेट खोज के लिए अभी Gemini चाहिए, और वो नहीं चल रहा'}
+
 async function handle(text){if(busy||!text)return;busy=true;try{
-  if(!S.gemini_key){openModal();return}
+  if(!brains().length){openModal();return}
   addLog('🧑',text);setReply('सोच रहा हूँ…');setSt('THINKING');
   let r;try{r=await ask(text)}catch(e){r='गड़बड़ हुई: '+(e.message||e)}
-  setReply(r);addLog('🤖',r);await speak(r)}finally{busy=false;setSt('ONLINE')}}
+  setReply(r,brainTag());addLog('🤖',r);await speak(r)}finally{busy=false;setSt('ONLINE')}}
 
 async function advice(force){
-  if(!S.gemini_key)return;const day=new Date().toISOString().slice(0,10);if(!force&&localStorage.getItem('adv_day')===day)return;
+  if(!brains().length)return;const day=new Date().toISOString().slice(0,10);if(!force&&localStorage.getItem('adv_day')===day)return;
   if(force){if(busy)return;busy=true;setSt('THINKING');setReply('…')}
   try{const g=async n=>{try{return await TOOLS[n].run({})}catch(e){return ''}};
     const[tasks,st,tr,ch]=await Promise.all([g('list_tasks'),GH.ok()?g('auto_status'):'',GH.ok()?g('trend_report'):'',GH.ok()?g('channel_report'):'']);
-    const j=await gem({systemInstruction:{parts:[{text:sysPrompt()}]},contents:[{role:'user',parts:[{text:'नीचे मेरा आज का डेटा है। इसके आधार पर अपने हिसाब से बताओ कि आज मुझे क्या-क्या करना चाहिए: सबसे ज़रूरी 3 बातें, हर एक एक छोटे वाक्य में, असली डेटा से। जो डेटा खाली है उसके बारे में अंदाज़ा मत लगाओ।\n\nकाम:\n'+tasks+'\n\nऑटो सिस्टम:\n'+st+'\n\nट्रेंड:\n'+tr.slice(0,2500)+'\n\nचैनल:\n'+ch.slice(0,2500)}]}]});
-    const t=textOf(j);if(t){setReply(t);localStorage.setItem('adv_day',day);if(force){addLog('🤖',t);await speak(t)}}}
+    const t=await plainAsk(sysPrompt(),'नीचे मेरा आज का डेटा है। इसके आधार पर अपने हिसाब से बताओ कि आज मुझे क्या-क्या करना चाहिए: सबसे ज़रूरी 3 बातें, हर एक एक छोटे वाक्य में, असली डेटा से। जो डेटा खाली है उसके बारे में अंदाज़ा मत लगाओ।\n\nकाम:\n'+tasks+'\n\nऑटो सिस्टम:\n'+st+'\n\nट्रेंड:\n'+tr.slice(0,2500)+'\n\nचैनल:\n'+ch.slice(0,2500));
+    if(t){setReply(t,brainTag());localStorage.setItem('adv_day',day);if(force){addLog('🤖',t);await speak(t)}}}
   catch(e){if(force)setReply('सलाह नहीं बन पाई: '+(e.message||e))}
   finally{if(force){busy=false;setSt('ONLINE')}}}
 
@@ -333,10 +431,10 @@ const send=()=>{const v=$('#txt').value.trim();if(!v)return;$('#txt').value='';a
 $('#send').onclick=send;$('#txt').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
 document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{audioCtx();b.dataset.a==='advice'?advice(true):handle(b.dataset.q)});
 
-function openModal(){$('#s_gemini').value=S.gemini_key||'';$('#s_yt').value=S.yt_key||'';$('#s_ght').value=S.gh_token||'';$('#s_ghr').value=S.gh_repo||'';$('#s_ghd').value=S.gh_data||'';$('#s_wf').value=S.wf||'auto.yml';
+function openModal(){$('#s_gemini').value=S.gemini_key||'';$('#s_gemini2').value=S.gemini_key2||'';$('#s_groq').value=S.groq_key||'';$('#s_or').value=S.or_key||'';$('#s_yt').value=S.yt_key||'';$('#s_ght').value=S.gh_token||'';$('#s_ghr').value=S.gh_repo||'';$('#s_ghd').value=S.gh_data||'';$('#s_wf').value=S.wf||'auto.yml';
   $('#s_voice').value=S.voice||'Charon';$('#s_tts').checked=S.tts!==false;$('#s_wake').checked=!!S.wake;$('#wakeRow').hidden=NATIVE;$('#modal').hidden=false}
 $('#gear').onclick=openModal;$('#s_close').onclick=()=>$('#modal').hidden=true;
-$('#s_save').onclick=async()=>{S.gemini_key=$('#s_gemini').value.trim();S.yt_key=$('#s_yt').value.trim();S.gh_token=$('#s_ght').value.trim();S.gh_repo=$('#s_ghr').value.trim().replace(/^https:\/\/github\.com\//,'');S.gh_data=$('#s_ghd').value.trim().replace(/^https:\/\/github\.com\//,'');
+$('#s_save').onclick=async()=>{S.gemini_key=$('#s_gemini').value.trim();S.gemini_key2=$('#s_gemini2').value.trim();S.groq_key=$('#s_groq').value.trim();S.or_key=$('#s_or').value.trim();for(const k in _models)delete _models[k];S.yt_key=$('#s_yt').value.trim();S.gh_token=$('#s_ght').value.trim();S.gh_repo=$('#s_ghr').value.trim().replace(/^https:\/\/github\.com\//,'');S.gh_data=$('#s_ghd').value.trim().replace(/^https:\/\/github\.com\//,'');
   S.wf=$('#s_wf').value.trim()||'auto.yml';S.voice=$('#s_voice').value;S.tts=$('#s_tts').checked;S.wake=$('#s_wake').checked;saveS();$('#modal').hidden=true;
   S.wake?startWake():stopWake();setReply('सेटिंग सेव हो गई। अब बोलो!');dget('memory',{}).then(m=>{MEM=m})};
 $('#s_noface').onclick=()=>{delete S.face;saveS();applyFace()};
@@ -347,7 +445,7 @@ $('#s_face').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Im
 (async function init(){
   applyFace();requestAnimationFrame(frame);
   if('serviceWorker' in navigator&&!NATIVE&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
-  if(!S.gemini_key){openModal();return}
+  if(!brains().length){openModal();return}
   MEM=await dget('memory',{});if(S.wake&&!NATIVE)startWake();advice(false)})();
 </script>
 </body>
