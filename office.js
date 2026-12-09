@@ -61,7 +61,7 @@ window.ask=async function(text){
 /* --- तेज़ आवाज़: लंबा जवाब आए तो फ़ोन की आवाज़ तुरंत शुरू, Gemini की आवाज़ का इंतज़ार नहीं */
 const _sp=window.speak;
 window.speak=async function(t){const c=clean(t);
-  if(S.fast!==false&&c.length>160){pauseWake(true);setSt('SPEAKING');await deviceTTS(c);setSt('ONLINE');pauseWake(false);return}
+  if(S.fast!==false&&c){pauseWake(true);setSt('SPEAKING');await deviceTTS(c);setSt('ONLINE');pauseWake(false);return}
   return _sp(t)};
 
 /* --- मीटिंग: सब एजेंट एक साथ, बिना AI, तुरंत */
@@ -71,4 +71,11 @@ async function meet(){setSt('MEETING');await Promise.all(AG.filter(a=>a.t).map(r
 $('#o_fast').onclick=()=>{S.fast=S.fast===false;saveS();draw()};
 $('#o_key').onclick=async()=>{const t='GEMINI_API_KEYS='+[S.gemini_key,S.gemini_key2].filter(Boolean).join(',')+'\nGROQ_API_KEY='+(S.groq_key||'')+'\nOPENROUTER_API_KEY='+(S.or_key||'');
   try{await navigator.clipboard.writeText(t);setReply('सारी keys कॉपी हो गईं। इन्हें GitHub Secrets में चिपकाओ, और कहीं मत भेजना।')}catch(e){setReply('कॉपी नहीं हो पाया। ब्राउज़र ने रोका।')}};
+/* --- गति: Gemini की "सोचने" वाली देरी बंद; Groq की key हो तो वही सबसे पहले (सबसे तेज़) */
+const _gem=window.gem;
+window.gem=async function(body,kid){const b2=JSON.parse(JSON.stringify(body));
+  b2.generationConfig={...(b2.generationConfig||{}),thinkingConfig:{thinkingBudget:0}};
+  try{return await _gem(b2,kid)}catch(e){if(/think/i.test(String(e.message)))return _gem(body,kid);throw e}};
+const _br=window.brains;
+window.brains=()=>{const a=_br();return[...a.filter(x=>x.id==='groq'),...a.filter(x=>x.id!=='groq')]};
 draw()})();
