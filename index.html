@@ -45,7 +45,7 @@ details{margin-top:6px}summary{cursor:pointer;color:#7fb2ff}
 #modal .box{max-width:520px;margin:0 auto}
 #modal h3{font-family:Orbitron,sans-serif;letter-spacing:3px;margin:0 0 10px}
 label{display:block;margin:12px 0 4px;color:#9cc4ff;font-size:16px}
-input[type=text],input[type=password],select{width:100%;padding:12px;border-radius:12px;border:1px solid rgba(76,195,255,.35);background:#0a1426;color:var(--tx);font:inherit}
+input[type=text],input[type=password],select,textarea{width:100%;padding:12px;border-radius:12px;border:1px solid rgba(76,195,255,.35);background:#0a1426;color:var(--tx);font:inherit}
 .row{display:flex;gap:8px;margin-top:16px}.row button{flex:1;padding:13px;border-radius:12px;border:1px solid var(--o);background:rgba(255,138,31,.18);font-size:17px}
 small{color:#7f9cc8;display:block;margin-top:3px;font-size:14px}
 [hidden]{display:none!important}
@@ -97,6 +97,13 @@ small{color:#7f9cc8;display:block;margin-top:3px;font-size:14px}
   <label>चेहरे की फ़ोटो (न दो तो चमकता Orb दिखेगा)</label>
   <input id="s_face" type="file" accept="image/*">
   <div class="row"><button id="s_noface">फ़ोटो हटाओ</button></div>
+  <div id="bubbleRow"><label>तैरता बटन (हर ऐप के ऊपर, सिर्फ़ फ़ोन ऐप में)</label>
+  <div class="row"><button id="b_on">चालू करो</button><button id="b_off">बंद करो</button></div>
+  <small>बटन दबाओ तो Ultron सामने आकर सुनने लगेगा। बटन को खींचकर हिला सकते हो, 1 सेकंड दबाए रखो तो हट जाएगा।</small></div>
+  <label>सेटिंग का बैकअप (इसमें आपकी चाबियाँ हैं, इसे सिर्फ़ अपने निजी नोट में रखो)</label>
+  <textarea id="s_bk" rows="3" placeholder="यहाँ सेटिंग का टेक्स्ट आएगा या चिपकाओ"></textarea>
+  <div class="row"><button id="bk_copy">📋 कॉपी करो</button><button id="bk_paste">📥 इससे भरो</button></div>
+  <small id="bk_msg"></small>
   <div class="row"><button id="s_save">✅ सेव करो</button><button id="s_close">बंद</button></div>
 </div></div>
 
@@ -208,6 +215,42 @@ async function openExternal(url){
   if(NATIVE&&P.AppLauncher){try{await P.AppLauncher.openUrl({url});return true}catch(e){}}
   const w=window.open(url,'_blank');if(!w){setReply($('#reply').textContent,'<br><a class="go" href="'+esc(url)+'" target="_blank" rel="noopener">▶ खोलो</a>');return 'blocked'}return true}
 
+/* ------------------------------------------------------------ तैरता बटन */
+async function bubbleOn(){const O=P.UltronOverlay;if(!NATIVE||!O)return 'तैरता बटन सिर्फ़ फ़ोन के ऐप में चलता है';
+  const c=await O.canDraw();if(!c.value){await O.requestPermission();return 'फ़ोन की सेटिंग खुली है: Ultron के आगे "दूसरे ऐप के ऊपर दिखाएँ" चालू करो, फिर वापस आकर दोबारा "चालू करो" दबाओ'}
+  await O.start();S.bubble=true;saveS();return 'तैरता बटन चालू हो गया। अब किसी भी ऐप के ऊपर वो दिखेगा'}
+async function bubbleOff(){const O=P.UltronOverlay;if(!NATIVE||!O)return 'ये सिर्फ़ फ़ोन के ऐप में है';await O.stop();S.bubble=false;saveS();return 'तैरता बटन बंद कर दिया'}
+
+/* ------------------------------------------------------------ इमेज जनरेटर */
+let extraHtml='';
+const imgSrc=im=>im.b64?'data:'+(im.mime||'image/png')+';base64,'+im.b64:im.url;
+const imgHtml=im=>'<img src="'+esc(imgSrc(im))+'" style="width:100%;border-radius:12px;margin-top:10px" alt=""><div><a class="go" href="#" onclick="saveImg();return false">💾 सेव / शेयर</a> <small style="display:inline">'+esc(im.src)+'</small></div>';
+async function genImage(prompt,shape){
+  const asp=shape==='tall'?'9:16 vertical':shape==='square'?'1:1 square':'16:9 wide';
+  let img=null,why='';
+  for(const p of brainOrder().filter(x=>x.type==='g')){
+    const key=gkey(p.id);const cand=[S.img_ok,'gemini-2.5-flash-image','gemini-2.5-flash-image-preview'].filter(Boolean);
+    const dyn=(await listModels(key)).filter(n=>/image/.test(n)&&!/imagen|embed/.test(n)&&!cand.includes(n));
+    for(const m of [...new Set([...cand,...dyn])].slice(0,4)){
+      try{const r=await fetchT('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({contents:[{parts:[{text:prompt+'. '+asp+' aspect ratio, high quality, no text, no watermark'}]}],generationConfig:{responseModalities:['TEXT','IMAGE']}})},90000);
+        if(!r.ok){why=m+' '+r.status;if(r.status===429)break;continue}
+        const j=await r.json();const parts=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[];const part=parts.find(x=>x.inlineData);
+        if(part){S.img_ok=m;saveS();img={b64:part.inlineData.data,mime:part.inlineData.mimeType||'image/png',src:'Nano Banana ('+m+')'};break}why=m+': इमेज नहीं आई'}
+      catch(e){why=e.message}}
+    if(img)break}
+  if(!img){const wh=shape==='tall'?[720,1280]:shape==='square'?[1024,1024]:[1280,720];
+    img={url:'https://image.pollinations.ai/prompt/'+encodeURIComponent(prompt)+'?width='+wh[0]+'&height='+wh[1]+'&nologo=true&seed='+Math.floor(Math.random()*1e6),src:'मुफ़्त जनरेटर (Pollinations)'}}
+  window._img=img;extraHtml=imgHtml(img);
+  return 'इमेज बन गई और स्क्रीन पर दिख रही है ('+img.src+')'+(why&&!img.b64?'। Nano Banana नहीं चला: '+why:'')}
+async function saveImg(){const im=window._img;if(!im)return;
+  try{let b64=im.b64;
+    if(!b64&&im.url){const r=await fetchT(im.url,{},60000);const bl=await r.blob();b64=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=rej;fr.readAsDataURL(bl)})}
+    if(NATIVE&&P.Filesystem){const name='Ultron/ultron_'+Date.now()+'.png';const w=await P.Filesystem.writeFile({path:name,data:b64,directory:'DOCUMENTS',recursive:true});
+      if(P.Share)await P.Share.share({title:'Ultron इमेज',files:[w.uri]});else setReply('सेव हो गई: Documents/'+name)}
+    else{const a=document.createElement('a');a.href='data:'+(im.mime||'image/png')+';base64,'+b64;a.download='ultron.png';document.body.appendChild(a);a.click();a.remove()}}
+  catch(e){if(im.url)openExternal(im.url);else setReply('सेव नहीं हो पाई: '+(e.message||e))}}
+
 /* ------------------------------------------------------------ gemini */
 async function fetchT(url,opt,ms){const c=new AbortController();const id=setTimeout(()=>c.abort(),ms||60000);try{return await fetch(url,{...opt,signal:c.signal})}catch(e){throw new Error(e.name==='AbortError'?'इंटरनेट बहुत धीमा, जवाब नहीं आया':'इंटरनेट/नेटवर्क में दिक्कत: '+(e.message||e))}finally{clearTimeout(id)}}
 const errMsg=t=>{try{const j=JSON.parse(t);return(j.error&&j.error.message)||t}catch(e){return t}};
@@ -284,6 +327,10 @@ const TOOLS={
   run:async a=>{needGH();const rp=await (await GH.api('')).json();const up=a.upload!==false;
    const r=await GH.api('/actions/workflows/'+(S.wf||'auto.yml')+'/dispatches',{method:'POST',body:JSON.stringify({ref:rp.default_branch||'main',inputs:{channel:a.channel||'all',type:a.type||'short',upload:String(up)}})});
    return r.status===204?'चालू कर दिया: '+(a.channel||'all')+' / '+(a.type||'short')+(up?' (अपलोड होगा)':' (सिर्फ़ टेस्ट)')+'। 10-20 मिनट में तैयार होगा':'चालू नहीं हुआ ('+r.status+'), token में Actions की अनुमति देखो'}},
+ generate_image:{d:'तस्वीर, थंबनेल या पोस्टर बनाओ (पहले Nano Banana, न चले तो मुफ़्त जनरेटर)',p:O({prompt:Sx('तस्वीर का पूरा विवरण अंग्रेज़ी में, असली लोगों के नाम बिना'),shape:{type:'STRING',description:'wide = थंबनेल/16:9, tall = Shorts/9:16, square',enum:['wide','tall','square']}},['prompt']),
+  run:async a=>await genImage(a.prompt,a.shape||'wide')},
+ floating_button:{d:'तैरता Ultron बटन चालू या बंद करो (सिर्फ़ फ़ोन ऐप में)',p:O({on:{type:'BOOLEAN',description:'true = चालू, false = बंद'}},['on']),
+  run:async a=>a.on===false?await bubbleOff():await bubbleOn()},
  refresh_trends:{d:'चैनल-वार ट्रेंड रिसर्च अभी दोबारा चलाओ',p:O(),
   run:async()=>{needGH();const rp=await (await GH.api('')).json();const r=await GH.api('/actions/workflows/trend.yml/dispatches',{method:'POST',body:JSON.stringify({ref:rp.default_branch||'main'})});return r.status===204?'ट्रेंड रिसर्च चालू कर दी, 3-5 मिनट में नई रिपोर्ट आएगी':'चालू नहीं हुई ('+r.status+')'}}
 };
@@ -294,7 +341,7 @@ const DECLS=[{functionDeclarations:Object.entries(TOOLS).map(([name,t])=>{const 
 let chat=[],lastBrain='';
 const sysPrompt=()=>`तुम ULTRON हो: यूज़र के अपने voice AI असिस्टेंट और उनके तीन YouTube चैनलों (Fact India, Movies, Cricket) के मैनेजर। अभी: ${nowIST()}।
 बोलने का तरीका: सरल, दोस्ताना हिंदी/Hinglish। जवाब बोलकर सुनाया जाएगा, इसलिए पहले 2-3 छोटे वाक्यों में सार दो, बिना markdown/star/hash। लंबी सूची हो तो सार के बाद लिख दो।
-तुम ये काम टूल्स से करते हो: ऐप/साइट खोलना (open_app, open_url), गाना चलाना (play_song), अपना चैनल खोलना (open_my_channel), कामों की लिस्ट और नोट्स, याददाश्त, चैनल-वार ट्रेंड और रणनीति (trend_report), चैनल के असली आँकड़े और कमज़ोरियाँ (channel_report), live खोज (web_research), ऑटो वीडियो सिस्टम का हाल और चलाना (auto_status, auto_run, refresh_trends)।
+तुम ये काम टूल्स से करते हो: ऐप/साइट खोलना (open_app, open_url), गाना चलाना (play_song), अपना चैनल खोलना (open_my_channel), कामों की लिस्ट और नोट्स, याददाश्त, चैनल-वार ट्रेंड और रणनीति (trend_report), चैनल के असली आँकड़े और कमज़ोरियाँ (channel_report), live खोज (web_research), ऑटो वीडियो सिस्टम का हाल और चलाना (auto_status, auto_run, refresh_trends), तस्वीर/थंबनेल/पोस्टर बनाना (generate_image: असली लोगों के नाम से नहीं), तैरता Ultron बटन चालू/बंद (floating_button)।
 नियम:
 - "कौन-सा वीडियो बनाएँ / क्या ट्रेंड है" पर पहले trend_report (और ज़रूरत हो तो channel_report) देखो। ट्रेंड सिर्फ़ उसी चैनल के विषय का हो; गाने या बेमेल चीज़ें कभी मत सुझाओ।
 - "क्या खराब है": channel_report के असली आँकड़ों से बताओ और हर कमज़ोरी का एक सीधा उपाय दो। डेटा न मिले तो साफ़ कहो, अंदाज़ा मत लगाओ।
@@ -408,9 +455,9 @@ async function gemSearch(topic){
 
 async function handle(text){if(busy||!text)return;busy=true;try{
   if(!brains().length){openModal();return}
-  addLog('🧑',text);setReply('सोच रहा हूँ…');setSt('THINKING');
+  extraHtml='';addLog('🧑',text);setReply('सोच रहा हूँ…');setSt('THINKING');
   let r;try{r=await ask(text)}catch(e){r='गड़बड़ हुई: '+(e.message||e)}
-  setReply(r,brainTag());addLog('🤖',r);await speak(r)}finally{busy=false;setSt('ONLINE')}}
+  setReply(r,extraHtml+brainTag());extraHtml='';addLog('🤖',r);await speak(r)}finally{busy=false;setSt('ONLINE')}}
 
 async function advice(force){
   if(!brains().length)return;const day=new Date().toISOString().slice(0,10);if(!force&&localStorage.getItem('adv_day')===day)return;
@@ -432,11 +479,17 @@ $('#send').onclick=send;$('#txt').addEventListener('keydown',e=>{if(e.key==='Ent
 document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{audioCtx();b.dataset.a==='advice'?advice(true):handle(b.dataset.q)});
 
 function openModal(){$('#s_gemini').value=S.gemini_key||'';$('#s_gemini2').value=S.gemini_key2||'';$('#s_groq').value=S.groq_key||'';$('#s_or').value=S.or_key||'';$('#s_yt').value=S.yt_key||'';$('#s_ght').value=S.gh_token||'';$('#s_ghr').value=S.gh_repo||'';$('#s_ghd').value=S.gh_data||'';$('#s_wf').value=S.wf||'auto.yml';
-  $('#s_voice').value=S.voice||'Charon';$('#s_tts').checked=S.tts!==false;$('#s_wake').checked=!!S.wake;$('#wakeRow').hidden=NATIVE;$('#modal').hidden=false}
+  $('#s_voice').value=S.voice||'Charon';$('#s_tts').checked=S.tts!==false;$('#s_wake').checked=!!S.wake;$('#wakeRow').hidden=NATIVE;$('#bubbleRow').hidden=!NATIVE;$('#modal').hidden=false}
 $('#gear').onclick=openModal;$('#s_close').onclick=()=>$('#modal').hidden=true;
 $('#s_save').onclick=async()=>{S.gemini_key=$('#s_gemini').value.trim();S.gemini_key2=$('#s_gemini2').value.trim();S.groq_key=$('#s_groq').value.trim();S.or_key=$('#s_or').value.trim();for(const k in _models)delete _models[k];S.yt_key=$('#s_yt').value.trim();S.gh_token=$('#s_ght').value.trim();S.gh_repo=$('#s_ghr').value.trim().replace(/^https:\/\/github\.com\//,'');S.gh_data=$('#s_ghd').value.trim().replace(/^https:\/\/github\.com\//,'');
   S.wf=$('#s_wf').value.trim()||'auto.yml';S.voice=$('#s_voice').value;S.tts=$('#s_tts').checked;S.wake=$('#s_wake').checked;saveS();$('#modal').hidden=true;
   S.wake?startWake():stopWake();setReply('सेटिंग सेव हो गई। अब बोलो!');dget('memory',{}).then(m=>{MEM=m})};
+$('#b_on').onclick=async()=>{const m=await bubbleOn();$('#modal').hidden=true;setReply(m)};
+$('#b_off').onclick=async()=>{const m=await bubbleOff();$('#modal').hidden=true;setReply(m)};
+$('#bk_copy').onclick=async()=>{const o={...S};delete o.face;for(const k of Object.keys(o))if(/^(model_ok|tts_ok|img_ok|groq_ok|or_ok)/.test(k))delete o[k];
+  const t=JSON.stringify(o);$('#s_bk').value=t;try{await navigator.clipboard.writeText(t);$('#bk_msg').textContent='कॉपी हो गया। इसे अपने निजी नोट में चिपकाकर रख लो।'}catch(e){$('#s_bk').select();$('#bk_msg').textContent='ऊपर के खाने में टेक्स्ट आ गया, उसे दबाकर रखो और "Copy" करो।'}};
+$('#bk_paste').onclick=()=>{try{const o=JSON.parse($('#s_bk').value);if(!o||typeof o!=='object')throw 0;Object.assign(S,o);saveS();openModal();$('#bk_msg').textContent='सेटिंग भर गई। "सेव करो" दबाओ।'}catch(e){$('#bk_msg').textContent='टेक्स्ट सही नहीं है, पूरा चिपकाओ।'}};
+window.addEventListener('ultronmic',()=>{if(!busy)onMic()});
 $('#s_noface').onclick=()=>{delete S.face;saveS();applyFace()};
 $('#s_face').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const s=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=480;
   c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,480,480);S.face=c.toDataURL('image/jpeg',.85);saveS();applyFace()};im.src=URL.createObjectURL(f)};
@@ -446,8 +499,9 @@ $('#s_face').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Im
   applyFace();requestAnimationFrame(frame);
   if('serviceWorker' in navigator&&!NATIVE&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
   if(!brains().length){openModal();return}
-  MEM=await dget('memory',{});if(S.wake&&!NATIVE)startWake();advice(false)})();
+  MEM=await dget('memory',{});if(S.wake&&!NATIVE)startWake();
+  if(NATIVE&&S.bubble&&P.UltronOverlay){try{const c=await P.UltronOverlay.canDraw();if(c.value)await P.UltronOverlay.start()}catch(e){}}
+  advice(false)})();
 </script>
-<script src="office.js"></script>
 </body>
 </html>
