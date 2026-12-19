@@ -168,10 +168,11 @@ function playPCM(b64){const bin=atob(b64),n=bin.length>>1,f=new Float32Array(n);
   const c=audioCtx(),buf=c.createBuffer(1,n,24000);buf.copyToChannel(f,0);const s=c.createBufferSource();s.buffer=buf;
   an=c.createAnalyser();an.fftSize=256;adata=new Uint8Array(an.frequencyBinCount);s.connect(an);an.connect(c.destination);
   return new Promise(res=>{s.onended=()=>{an=null;res()};s.start()})}
-function deviceTTS(text){return new Promise(res=>{if(!window.speechSynthesis)return res();speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='hi-IN';
+async function nativeTTS(text){const T=P.TextToSpeech;fake=true;try{const o={text,lang:'hi-IN',rate:1,pitch:1.15,volume:1,category:'playback'};if(S.tv!=null)o.voice=S.tv;await T.speak(o)}catch(e){addLog('⚠️','आवाज़ में दिक्कत: '+(e.message||e))}finally{fake=false}}
+function deviceTTS(text){if(NATIVE&&P.TextToSpeech)return nativeTTS(text);return new Promise(res=>{if(!window.speechSynthesis)return res();speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='hi-IN';
   const v=speechSynthesis.getVoices().find(x=>x.lang&&x.lang.toLowerCase().startsWith('hi'));if(v)u.voice=v;fake=true;u.onend=u.onerror=()=>{fake=false;res()};speechSynthesis.speak(u)})}
 async function speak(text){text=clean(text);if(!text)return;pauseWake(true);setSt('SPEAKING');
-  try{if(S.tts===true&&(S.gemini_key||S.gemini_key2))await playPCM(await geminiTTS(text));else await deviceTTS(text)}catch(e){an=null;await deviceTTS(text)}
+  try{if((S.tts===true||(NATIVE&&!P.TextToSpeech&&!(window.speechSynthesis&&speechSynthesis.getVoices().length)))&&(S.gemini_key||S.gemini_key2))await playPCM(await geminiTTS(text));else await deviceTTS(text)}catch(e){an=null;await deviceTTS(text)}
   setSt('ONLINE');pauseWake(false)}
 
 /* ------------------------------------------------------------ voice in */
@@ -364,6 +365,7 @@ Object.assign(TOOLS,{
  rollback_fix:{d:'यूज़र कहे कि पिछला वर्शन वापस लाओ: बैकअप से पुराना कोड लौटाता है।',p:O(),
   run:async()=>{const b=await GH.read('backup/index.prev.html',APPREPO());if(!b)return 'कोई बैकअप नहीं है';const c=await GH.read('index.html',APPREPO());
    await GH.write('index.html',b.text,c.sha,APPREPO());return 'पिछला वर्शन वापस आ गया।'}},
+ voice_change:{d:'यूज़र कहे आवाज़ बदलो/दूसरी आवाज़/लड़की की आवाज़: अगली हिंदी आवाज़ चुनता है।',p:O(),run:async()=>{const T=P.TextToSpeech;if(!T)return 'ये फ़ोन के ऐप में ही चलता है';const{voices}=await T.getSupportedVoices();const hi=voices.map((v,i)=>({v,i})).filter(x=>/^hi/i.test(x.v.lang));if(!hi.length)return 'फ़ोन में हिंदी आवाज़ नहीं मिली। फ़ोन की Settings में Text-to-speech खोलकर Hindi आवाज़ डाउनलोड करो।';S.tvn=((S.tvn||0)+1)%hi.length;S.tv=hi[S.tvn].i;saveS();return 'आवाज़ बदल दी ('+(S.tvn+1)+'/'+hi.length+')। पसंद न आए तो फिर कहो: आवाज़ बदलो।'}},
  live_update:{d:'यूज़र कहे कि ऐप हर बार GitHub से सबसे नया कोड ले (चालू) या न ले (बंद)। ultron-app में GitHub Pages चालू होना चाहिए।',p:O({on:{type:'BOOLEAN',description:'चालू करना है?'}},['on']),
   run:async a=>{S.live=!!a.on;saveS();return S.live?'चालू। अगली बार ऐप खुलने पर GitHub Pages से नया कोड लेगा (ultron-app में Pages चालू रखना)।':'बंद कर दिया।'}}
 });
