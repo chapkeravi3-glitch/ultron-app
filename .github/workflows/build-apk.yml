@@ -44,7 +44,7 @@ jobs:
       - name: ऐप की फ़ाइलें docs फ़ोल्डर में जाँचो
         run: |
           mkdir -p docs
-          for f in index.html manifest.webmanifest sw.js icon-192.png icon-512.png; do
+          for f in index.html manifest.webmanifest sw.js icon-192.png icon-512.png studio.js; do
             if [ ! -f "docs/$f" ] && [ -f "$f" ]; then mv "$f" "docs/$f"; echo "मुख्य फ़ोल्डर से docs में ले गया: $f"; fi
           done
           echo "--- docs में ये फ़ाइलें हैं:"; ls -la docs
@@ -300,7 +300,7 @@ jobs:
       - name: माइक, ऐप-लिस्ट की अनुमति जोड़ो
         run: |
           M=android/app/src/main/AndroidManifest.xml
-          sed -i 's#</manifest>#<uses-permission android:name="android.permission.RECORD_AUDIO"/><uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/><uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries></manifest>#' "$M"
+          sed -i 's#</manifest>#<uses-permission android:name="android.permission.RECORD_AUDIO"/><uses-permission android:name="android.permission.CAMERA"/><uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/><uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/><uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE"/><uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/><uses-permission android:name="android.permission.POST_NOTIFICATIONS"/><queries><intent><action android:name="android.speech.RecognitionService"/></intent><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries></manifest>#' "$M"
           sed -i 's#</application>#<service android:name=".OverlayService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="floating_assistant_button"/></service></application>#' "$M"
           grep -c "OverlayService" "$M"
 
