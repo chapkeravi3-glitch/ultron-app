@@ -24,6 +24,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 #orb{width:140px;height:140px;border-radius:50%;position:relative;z-index:2;background:radial-gradient(circle at 50% 42%,#fff6df 0%,#ffbe5c 16%,#ff6a00 40%,#0b3d91 74%,#030b1c 100%)}
 #face{position:relative;z-index:2;width:220px;height:220px;border-radius:50%;overflow:hidden;border:2px solid var(--b)}
 #face img{width:100%;height:100%;object-fit:cover;display:block}
+.lid{position:absolute;top:41%;width:20%;height:0;background:rgba(40,20,14,.8);border-radius:3px;transition:height .06s}
 #mouth{position:absolute;left:50%;transform:translateX(-50%);border-radius:50%;background:radial-gradient(#1c0306,#5a0f18);opacity:.88}
 #st{position:absolute;bottom:2px;width:100%;text-align:center;letter-spacing:7px;font:11px Orbitron,sans-serif;color:#7fb2ff}
 .glass{background:rgba(14,24,44,.66);border:1px solid rgba(76,195,255,.28);border-radius:16px;padding:14px 16px;backdrop-filter:blur(8px);box-shadow:0 0 24px rgba(30,144,255,.12);line-height:1.45}
@@ -57,7 +58,7 @@ small{color:#7f9cc8;display:block;margin-top:3px;font-size:14px}
   <div id="stage">
     <canvas id="cv" width="380" height="380"></canvas>
     <div id="orb"></div>
-    <div id="face" hidden><img id="faceimg" alt=""><div id="mouth"></div></div>
+    <div id="face" hidden><img id="faceimg" alt=""><div class="lid" style="left:24%"></div><div class="lid" style="left:56%"></div><div id="mouth"></div></div>
     <div id="st">ONLINE</div>
   </div>
   <div id="reply" class="glass">नमस्ते! मैं Ultron हूँ। माइक दबाकर बोलो, या नीचे लिखो।</div>
@@ -92,7 +93,7 @@ small{color:#7f9cc8;display:block;margin-top:3px;font-size:14px}
   <label>ऑटो वीडियो workflow फ़ाइल</label><input id="s_wf" type="text" placeholder="auto.yml">
   <label>आवाज़</label>
   <select id="s_voice"><option>Charon</option><option>Puck</option><option>Orus</option><option>Kore</option><option>Fenrir</option><option>Aoede</option></select>
-  <label><input id="s_tts" type="checkbox"> Gemini की इंसान जैसी आवाज़ (बंद हो तो फ़ोन की आवाज़)</label>
+  <label><input id="s_tts" type="checkbox"> Gemini की इंसान जैसी आवाज़ (धीमी हो सकती है; बंद हो तो फ़ोन की आवाज़, तुरंत बोलती है)</label>
   <label id="wakeRow"><input id="s_wake" type="checkbox"> "Ultron" बोलने पर जागे (सिर्फ़ लैपटॉप, ऐप खुला रहना चाहिए)</label>
   <label>चेहरे की फ़ोटो (न दो तो चमकता Orb दिखेगा)</label>
   <input id="s_face" type="file" accept="image/*">
@@ -107,6 +108,8 @@ small{color:#7f9cc8;display:block;margin-top:3px;font-size:14px}
   <div class="row"><button id="s_save">✅ सेव करो</button><button id="s_close">बंद</button></div>
 </div></div>
 
+<script>/*ULTRON_LIVE_OK*/(async()=>{try{const s=JSON.parse(localStorage.getItem("ultron_s")||"{}");if(!s.live||!s.gh_repo||sessionStorage.getItem("live_done"))return;const r=await fetch("https://"+s.gh_repo.split("/")[0]+".github.io/ultron-app/index.html?"+Date.now(),{cache:"no-store"});if(!r.ok)return;const t=await r.text();if(t.length<30000||!t.includes("ULTRON_LIVE_OK"))return;sessionStorage.setItem("live_done","1");document.open();document.write(t);document.close()}catch(e){}})();</script>
+<script src="studio.js"></script>
 <script>
 'use strict';
 const $=s=>document.querySelector(s);
@@ -137,7 +140,7 @@ function frame(){
   const face=!$('#face').hidden,br=1+.025*Math.sin(tt*1.6);
   if(!face){const o=$('#orb');o.style.transform='scale('+(br+smooth*.38)+')';o.style.boxShadow='0 0 '+(40+smooth*90)+'px rgba(255,122,0,'+(.5+smooth*.5)+'),0 0 '+(90+smooth*80)+'px rgba(30,144,255,.45)'}
   else{const f=$('#face');f.style.transform='scale('+(br+smooth*.03)+') rotate('+(Math.sin(tt*1.1)*.8+smooth*Math.sin(tt*9)*1.2)+'deg)';f.style.boxShadow='0 0 '+(30+smooth*70)+'px rgba(30,144,255,'+(.5+smooth*.5)+')';
-    const m=$('#mouth'),h=2+smooth*28;m.style.width='26%';m.style.height=h+'px';m.style.top='calc(70% - '+(h/2)+'px)'}
+    const m=$('#mouth'),h=2+smooth*28;const wv=Math.sin(tt*7)*.5+.5;m.style.width=(16+smooth*10+wv*smooth*12)+'%';m.style.height=h+'px';document.querySelectorAll('.lid').forEach(e=>e.style.height=(Math.sin(tt*1.3)>.985||(tt%4.3)<.12)?'5px':'0');$('#face').style.transform+=' translateY('+(Math.sin(tt*.8)*2+smooth*3)+'px)';m.style.top='calc(70% - '+(h/2)+'px)'}
   const W=380,cx=W/2,r0=face?122:92,n=72;c2.clearRect(0,0,W,W);
   for(let i=0;i<n;i++){const v=an?adata[2+Math.floor(i/n*46)]/255:(.1+.07*Math.sin(tt*2+i*.5))+(fake?smooth*.6*Math.random():0);
     const len=5+v*50,a=i/n*Math.PI*2-Math.PI/2;c2.strokeStyle=i%2?'#ff8a1f':'#4cc3ff';c2.lineWidth=3;c2.lineCap='round';c2.globalAlpha=.55+.45*Math.min(1,v);
@@ -154,7 +157,7 @@ async function geminiTTS(text){
   const K=(isCool('gemini1')&&S.gemini_key2)?S.gemini_key2:(S.gemini_key||S.gemini_key2);
   const body=JSON.stringify({contents:[{parts:[{text:'Read in natural, warm, conversational Hindi like a friendly human storyteller. Smooth, never robotic:\n\n'+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:S.voice||'Charon'}}}}});
   const tried=new Set();let err='';
-  const go=async m=>{tried.add(m);try{const r=await fetchT('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+K,{method:'POST',headers:{'Content-Type':'application/json'},body},60000);
+  const go=async m=>{tried.add(m);try{const r=await fetchT('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+K,{method:'POST',headers:{'Content-Type':'application/json'},body},15000);
     if(!r.ok){err=m+' '+r.status;return null}const j=await r.json();const p=j.candidates&&j.candidates[0]&&j.candidates[0].content.parts.find(x=>x.inlineData);
     if(!p)return null;if(S.tts_ok!==m){S.tts_ok=m;saveS()}return p.inlineData.data}catch(e){err=e.message;return null}};
   for(const m of [...new Set([S.tts_ok,S.tts_model,'gemini-2.5-flash-preview-tts'].filter(Boolean))]){const x=await go(m);if(x)return x;if(/429/.test(err))throw new Error('tts: '+err)}
@@ -168,7 +171,7 @@ function playPCM(b64){const bin=atob(b64),n=bin.length>>1,f=new Float32Array(n);
 function deviceTTS(text){return new Promise(res=>{if(!window.speechSynthesis)return res();speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='hi-IN';
   const v=speechSynthesis.getVoices().find(x=>x.lang&&x.lang.toLowerCase().startsWith('hi'));if(v)u.voice=v;fake=true;u.onend=u.onerror=()=>{fake=false;res()};speechSynthesis.speak(u)})}
 async function speak(text){text=clean(text);if(!text)return;pauseWake(true);setSt('SPEAKING');
-  try{if(S.tts!==false&&(S.gemini_key||S.gemini_key2))await playPCM(await geminiTTS(text));else await deviceTTS(text)}catch(e){an=null;await deviceTTS(text)}
+  try{if(S.tts===true&&(S.gemini_key||S.gemini_key2))await playPCM(await geminiTTS(text));else await deviceTTS(text)}catch(e){an=null;await deviceTTS(text)}
   setSt('ONLINE');pauseWake(false)}
 
 /* ------------------------------------------------------------ voice in */
@@ -263,7 +266,7 @@ const gkey=kid=>kid==='gemini2'?S.gemini_key2:S.gemini_key;
 async function gem(body,kid){
   kid=kid||'gemini1';const key=gkey(kid),mk='model_ok_'+kid,errs=[],tried=new Set();let n429=0;
   const attempt=async m=>{tried.add(m);for(let a=0;a<2;a++){
-    const r=await fetchT('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},60000);
+    const r=await fetchT('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent?key='+key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},15000);
     if(r.ok){if(S[mk]!==m){S[mk]=m;saveS()}return r.json()}
     errs.push(m+' → '+r.status+': '+errMsg(await r.text()).slice(0,110));
     if(r.status===429){if(++n429>=2)throw new Error(errs.join(' | '));break}
@@ -334,6 +337,36 @@ const TOOLS={
  refresh_trends:{d:'चैनल-वार ट्रेंड रिसर्च अभी दोबारा चलाओ',p:O(),
   run:async()=>{needGH();const rp=await (await GH.api('')).json();const r=await GH.api('/actions/workflows/trend.yml/dispatches',{method:'POST',body:JSON.stringify({ref:rp.default_branch||'main'})});return r.status===204?'ट्रेंड रिसर्च चालू कर दी, 3-5 मिनट में नई रिपोर्ट आएगी':'चालू नहीं हुई ('+r.status+')'}}
 };
+
+/* --- सेल्फ-सुधार: अपना कोड GitHub पर सुधारना (पूछकर, बैकअप के साथ) */
+const APPREPO=()=>S.gh_repo.split('/')[0]+'/ultron-app';
+const gj=async(p,o)=>{const x=await GH.api(p,o,APPREPO());if(!x.ok&&x.status!==404)throw new Error('GitHub '+x.status+' '+(await x.text()).slice(0,80));return x};
+Object.assign(TOOLS,{
+ self_fix:{d:'जब यूज़र कहे कि ऐप में कुछ ख़राब/कमी है और उसे खुद सुधारो: ऐप का कोड पढ़कर सुधार तैयार करता है, अलग branch में रखता है, लागू नहीं करता। फिर यूज़र से पूछना है।',p:O({problem:Sx('क्या ख़राब है या क्या बदलना है')},['problem']),
+  run:async a=>{if(!GH.ok())return 'GitHub token और repo Setting में चाहिए';
+   const f=await GH.read('index.html',APPREPO());if(!f)return 'ultron-app में index.html नहीं मिली';
+   const out=await plainAsk('तुम एक सावधान JavaScript/HTML डेवलपर हो। सिर्फ़ JSON array दो, और कुछ नहीं: [{"old":"फ़ाइल का हूबहू टुकड़ा जो एक ही बार आता है","new":"उसकी जगह"}]। छोटे से छोटा बदलाव करो। कुछ और मत तोड़ो।','समस्या: '+a.problem+'\n\nयह पूरी index.html है:\n'+f.text);
+   let ed;try{ed=JSON.parse(out.replace(/^[^\[]*/,'').replace(/[^\]]*$/,''))}catch(e){return 'AI से सही सुधार नहीं मिला, दोबारा कोशिश करो'}
+   let t=f.text;for(const e of ed){if(!e.old||t.split(e.old).length!==2)return 'सुधार का एक हिस्सा फ़ाइल से मेल नहीं खाया, कुछ नहीं बदला';t=t.replace(e.old,()=>e.new)}
+   for(const m of t.matchAll(/<script>([\s\S]*?)<\/script>/g)){try{new Function(m[1])}catch(e){return 'सुधार में कोड की गलती थी ('+e.message+'), इसलिए रोक दिया'}}
+   const ref=await(await gj('/git/ref/heads/main')).json(),sha=ref.object.sha;
+   let x=await gj('/git/refs',{method:'POST',body:JSON.stringify({ref:'refs/heads/ultron-fix',sha})});
+   if(x.status===422)await gj('/git/refs/heads/ultron-fix',{method:'PATCH',body:JSON.stringify({sha,force:true})});
+   await gj('/contents/index.html',{method:'PUT',body:JSON.stringify({message:'ultron fix: '+a.problem.slice(0,60),content:b64e(t),sha:f.sha,branch:'ultron-fix'})});
+   localStorage.setItem('fixpending','1');return 'सुधार तैयार है (ultron-fix branch में, अभी लागू नहीं हुआ)। '+ed.length+' जगह बदलाव। यूज़र से पूछो: लागू करूँ?'}},
+ apply_fix:{d:'सिर्फ़ तब जब यूज़र ने साफ़ "हाँ/लागू करो" कहा हो: तैयार सुधार को असली ऐप में लगाता है, पहले पुराने का बैकअप रखता है।',p:O(),
+  run:async()=>{if(!localStorage.getItem('fixpending'))return 'लागू करने को कोई तैयार सुधार नहीं है';
+   const cur=await GH.read('index.html',APPREPO()),old=await GH.read('backup/index.prev.html',APPREPO());
+   await GH.write('backup/index.prev.html',cur.text,old&&old.sha,APPREPO());
+   const x=await gj('/merges',{method:'POST',body:JSON.stringify({base:'main',head:'ultron-fix',commit_message:'ultron: सुधार लागू'})});
+   if(!x.ok&&x.status!==204)return 'लागू नहीं हो पाया ('+x.status+')';localStorage.removeItem('fixpending');
+   return 'सुधार लागू हो गया। अगर "सबसे नया कोड" चालू है तो ऐप दोबारा खोलने पर दिखेगा, वरना APK दोबारा बनाना होगा।'}},
+ rollback_fix:{d:'यूज़र कहे कि पिछला वर्शन वापस लाओ: बैकअप से पुराना कोड लौटाता है।',p:O(),
+  run:async()=>{const b=await GH.read('backup/index.prev.html',APPREPO());if(!b)return 'कोई बैकअप नहीं है';const c=await GH.read('index.html',APPREPO());
+   await GH.write('index.html',b.text,c.sha,APPREPO());return 'पिछला वर्शन वापस आ गया।'}},
+ live_update:{d:'यूज़र कहे कि ऐप हर बार GitHub से सबसे नया कोड ले (चालू) या न ले (बंद)। ultron-app में GitHub Pages चालू होना चाहिए।',p:O({on:{type:'BOOLEAN',description:'चालू करना है?'}},['on']),
+  run:async a=>{S.live=!!a.on;saveS();return S.live?'चालू। अगली बार ऐप खुलने पर GitHub Pages से नया कोड लेगा (ultron-app में Pages चालू रखना)।':'बंद कर दिया।'}}
+});
 const DECLS=[{functionDeclarations:Object.entries(TOOLS).map(([name,t])=>{const d={name,description:t.d};
   if(t.p&&Object.keys(t.p.properties||{}).length){d.parameters={type:'OBJECT',properties:t.p.properties};if((t.p.required||[]).length)d.parameters.required=t.p.required}return d})}];
 
@@ -362,13 +395,13 @@ function setCool(p,e){const m=String(e&&e.message||e);let sec=120;
 function clearCool(p){const c=cool();if(c[p.id]){delete c[p.id];localStorage.setItem('cool',JSON.stringify(c))}}
 function brains(){const a=[];if(S.gemini_key)a.push({id:'gemini1',name:'Gemini',type:'g'});if(S.gemini_key2)a.push({id:'gemini2',name:'Gemini (दूसरी key)',type:'g'});
   if(S.groq_key)a.push({id:'groq',name:'Groq (Llama)',type:'o'});if(S.or_key)a.push({id:'openrouter',name:'OpenRouter',type:'o'});return a}
-const brainOrder=()=>{const all=brains();return[...all.filter(p=>!isCool(p.id)),...all.filter(p=>isCool(p.id))]};
+const brainOrder=()=>{const all=brains().sort((a,b)=>(a.type==='o'?0:1)-(b.type==='o'?0:1)),ok=all.filter(p=>!isCool(p.id));return[...ok,...all.filter(p=>isCool(p.id))]};
 const brainTag=()=>lastBrain?'<div class="brain">🧠 '+esc(lastBrain)+'</div>':'';
 
 /* --- Gemini */
 async function geminiAsk(kid,sys,text){
   const contents=[...chat.slice(-14).map(h=>({role:h.role==='assistant'?'model':'user',parts:[{text:h.text}]})),{role:'user',parts:[{text}]}];
-  for(let k=0;k<7;k++){
+  for(let k=0;k<4;k++){
     const j=await gem({systemInstruction:{parts:[{text:sys}]},contents,tools:DECLS,generationConfig:{temperature:.7}},kid);
     const c=j.candidates&&j.candidates[0]&&j.candidates[0].content;if(!c||!c.parts)throw new Error('Gemini ने खाली जवाब दिया');
     contents.push(c);const calls=c.parts.filter(p=>p.functionCall);
@@ -396,9 +429,9 @@ const OAI={
    return[S.or_ok,'meta-llama/llama-3.3-70b-instruct:free'].filter(Boolean)}}
 };
 async function oaiLoop(P,id,model,msgs,withTools){
-  for(let k=0;k<6;k++){
+  for(let k=0;k<4;k++){
     const body={model,messages:msgs,temperature:.5};if(withTools){body.tools=OAI_TOOLS;body.tool_choice='auto'}
-    const r=await fetchT(P.url+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+P.key(),...(P.hdr||{})},body:JSON.stringify(body)},60000);
+    const r=await fetchT(P.url+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+P.key(),...(P.hdr||{})},body:JSON.stringify(body)},20000);
     if(!r.ok){const t=await r.text();if(withTools&&r.status===400&&/tool|function/i.test(t)){withTools=false;continue}
       throw new Error(P.name+' '+model+' → '+r.status+': '+errMsg(t).slice(0,120))}
     const j=await r.json();const m=j.choices&&j.choices[0]&&j.choices[0].message;if(!m)throw new Error(P.name+': खाली जवाब');
@@ -454,6 +487,7 @@ async function gemSearch(topic){
   return 'इंटरनेट खोज के लिए अभी Gemini चाहिए, और वो नहीं चल रहा'}
 
 async function handle(text){if(busy||!text)return;busy=true;try{
+  if(/(कैमरा|camera|रिकॉर्ड|रिकार्ड|record)/i.test(text)&&/(वीडियो|video|खोल|शुरू|चालू|open)/i.test(text)){openStudio();addLog('🧑',text);setReply('कैमरा स्टूडियो खोल दिया।');return}
   if(!brains().length){openModal();return}
   extraHtml='';addLog('🧑',text);setReply('सोच रहा हूँ…');setSt('THINKING');
   let r;try{r=await ask(text)}catch(e){r='गड़बड़ हुई: '+(e.message||e)}
@@ -479,7 +513,7 @@ $('#send').onclick=send;$('#txt').addEventListener('keydown',e=>{if(e.key==='Ent
 document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{audioCtx();b.dataset.a==='advice'?advice(true):handle(b.dataset.q)});
 
 function openModal(){$('#s_gemini').value=S.gemini_key||'';$('#s_gemini2').value=S.gemini_key2||'';$('#s_groq').value=S.groq_key||'';$('#s_or').value=S.or_key||'';$('#s_yt').value=S.yt_key||'';$('#s_ght').value=S.gh_token||'';$('#s_ghr').value=S.gh_repo||'';$('#s_ghd').value=S.gh_data||'';$('#s_wf').value=S.wf||'auto.yml';
-  $('#s_voice').value=S.voice||'Charon';$('#s_tts').checked=S.tts!==false;$('#s_wake').checked=!!S.wake;$('#wakeRow').hidden=NATIVE;$('#bubbleRow').hidden=!NATIVE;$('#modal').hidden=false}
+  $('#s_voice').value=S.voice||'Charon';$('#s_tts').checked=S.tts===true;$('#s_wake').checked=!!S.wake;$('#wakeRow').hidden=NATIVE;$('#bubbleRow').hidden=!NATIVE;$('#modal').hidden=false}
 $('#gear').onclick=openModal;$('#s_close').onclick=()=>$('#modal').hidden=true;
 $('#s_save').onclick=async()=>{S.gemini_key=$('#s_gemini').value.trim();S.gemini_key2=$('#s_gemini2').value.trim();S.groq_key=$('#s_groq').value.trim();S.or_key=$('#s_or').value.trim();for(const k in _models)delete _models[k];S.yt_key=$('#s_yt').value.trim();S.gh_token=$('#s_ght').value.trim();S.gh_repo=$('#s_ghr').value.trim().replace(/^https:\/\/github\.com\//,'');S.gh_data=$('#s_ghd').value.trim().replace(/^https:\/\/github\.com\//,'');
   S.wf=$('#s_wf').value.trim()||'auto.yml';S.voice=$('#s_voice').value;S.tts=$('#s_tts').checked;S.wake=$('#s_wake').checked;saveS();$('#modal').hidden=true;
