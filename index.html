@@ -22,6 +22,7 @@ button{font-family:inherit;color:inherit;cursor:pointer}
 #stage{position:relative;height:370px;display:flex;align-items:center;justify-content:center;overflow:hidden}
 #cv{position:absolute;top:50%;left:50%;width:380px;height:380px;transform:translate(-50%,-50%)}
 #orb{width:140px;height:140px;border-radius:50%;position:relative;z-index:2;background:radial-gradient(circle at 50% 42%,#fff6df 0%,#ffbe5c 16%,#ff6a00 40%,#0b3d91 74%,#030b1c 100%)}
+#av3d{position:relative;z-index:2;width:240px;height:240px;border-radius:50%;overflow:hidden;border:2px solid var(--b);background:radial-gradient(#10243a,#060b14)}
 #face{position:relative;z-index:2;width:220px;height:220px;border-radius:50%;overflow:hidden;border:2px solid var(--b)}
 #face img{width:100%;height:100%;object-fit:cover;display:block}
 .lid{position:absolute;top:41%;width:20%;height:0;background:rgba(40,20,14,.8);border-radius:3px;transition:height .06s}
@@ -58,7 +59,7 @@ small{color:#7f9cc8;display:block;margin-top:3px;font-size:14px}
   <div id="stage">
     <canvas id="cv" width="380" height="380"></canvas>
     <div id="orb"></div>
-    <div id="face" hidden><img id="faceimg" alt=""><div class="lid" style="left:24%"></div><div class="lid" style="left:56%"></div><div id="mouth"></div></div>
+    <div id="av3d" hidden></div><div id="face" hidden><img id="faceimg" alt=""><div class="lid" style="left:24%"></div><div class="lid" style="left:56%"></div><div id="mouth"></div></div>
     <div id="st">ONLINE</div>
   </div>
   <div id="reply" class="glass">नमस्ते! मैं Ultron हूँ। माइक दबाकर बोलो, या नीचे लिखो।</div>
@@ -110,6 +111,7 @@ small{color:#7f9cc8;display:block;margin-top:3px;font-size:14px}
 
 <script>/*ULTRON_LIVE_OK*/(async()=>{try{const s=JSON.parse(localStorage.getItem("ultron_s")||"{}");if(!s.live||!s.gh_repo||sessionStorage.getItem("live_done"))return;const r=await fetch("https://"+s.gh_repo.split("/")[0]+".github.io/ultron-app/index.html?"+Date.now(),{cache:"no-store"});if(!r.ok)return;const t=await r.text();if(t.length<30000||!t.includes("ULTRON_LIVE_OK"))return;sessionStorage.setItem("live_done","1");document.open();document.write(t);document.close()}catch(e){}})();</script>
 <script src="studio.js"></script>
+<script src="avatar3d.js"></script>
 <script>
 'use strict';
 const $=s=>document.querySelector(s);
@@ -135,7 +137,7 @@ let ctx=null,an=null,adata=null,fake=false,smooth=0,tt=0;
 function audioCtx(){if(!ctx)ctx=new(window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();return ctx}
 function level(){if(an){an.getByteFrequencyData(adata);let s=0;for(let i=2;i<40;i++)s+=adata[i];return Math.min(1,(s/38)/135)}if(fake)return .25+.3*Math.abs(Math.sin(tt*9))*Math.random();return 0}
 const cv=$('#cv'),c2=cv.getContext('2d');
-function frame(){
+function frame(){if(window.Avatar3D&&Avatar3D.on&&!$('#av3d').hidden)Avatar3D.update(typeof smooth==='number'?smooth:0,typeof tt==='number'?tt:performance.now()/1000);
   tt+=.03;smooth+=(level()-smooth)*.35;
   const face=!$('#face').hidden,br=1+.025*Math.sin(tt*1.6);
   if(!face){const o=$('#orb');o.style.transform='scale('+(br+smooth*.38)+')';o.style.boxShadow='0 0 '+(40+smooth*90)+'px rgba(255,122,0,'+(.5+smooth*.5)+'),0 0 '+(90+smooth*80)+'px rgba(30,144,255,.45)'}
@@ -148,7 +150,7 @@ function frame(){
   c2.globalAlpha=1;c2.strokeStyle='rgba(76,195,255,.3)';c2.lineWidth=1;c2.beginPath();c2.arc(cx,cx,r0-10,0,7);c2.stroke();
   c2.setLineDash([4,10]);c2.strokeStyle='rgba(255,138,31,.4)';c2.beginPath();c2.arc(cx,cx,r0+62,tt*.3,tt*.3+4.4);c2.stroke();c2.setLineDash([]);
   requestAnimationFrame(frame)}
-function applyFace(){if(S.face){$('#faceimg').src=S.face;$('#face').hidden=false;$('#orb').hidden=true}else{$('#face').hidden=true;$('#orb').hidden=false}}
+function applyFace(){if(S.face){$('#faceimg').src=S.face;$('#face').hidden=false;$('#orb').hidden=true;$('#av3d').hidden=true}else if(S.av3d!==false&&window.Avatar3D){$('#face').hidden=true;$('#orb').hidden=true;$('#av3d').hidden=false;Avatar3D.start($('#av3d'),()=>{$('#av3d').hidden=true;$('#orb').hidden=false})}else{$('#face').hidden=true;$('#orb').hidden=false}}
 
 /* ------------------------------------------------------------ voice out */
 function clean(t){t=t.replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/https?:\/\/\S+/g,'').replace(/[*_#`>|]/g,' ').replace(/\s+/g,' ').trim();
@@ -380,6 +382,7 @@ Object.assign(TOOLS,{
   run:async a=>{const e=await phoneOn();if(e)return e;const c=await PH().contact({name:a.name});if(!c.number)return a.name+' नाम का कॉन्टैक्ट नहीं मिला';pendPhone={k:'call',number:c.number};return 'मिला: '+c.name+'. यूज़र से पूछो: कॉल लगाऊँ?'}},
  phone_whatsapp:{d:'यूज़र किसी को WhatsApp मैसेज भेजने को कहे: कॉन्टैक्ट ढूँढकर मैसेज तैयार करता है, भेजने से पहले पूछने को कहता है।',p:O({name:Sx('कॉन्टैक्ट का नाम'),text:Sx('भेजने का मैसेज')},['name','text']),
   run:async a=>{const e=await phoneOn();if(e)return e;const c=await PH().contact({name:a.name});if(!c.number)return a.name+' नाम का कॉन्टैक्ट नहीं मिला';pendPhone={k:'wa',number:c.number,text:a.text};return c.name+' को लिखना है: "'+a.text+'". यूज़र से पूछो: भेजूँ?'}},
+ wake_mode:{d:'यूज़र कहे Ultron बोलने पर जागो (चालू) या जागना बंद करो: पीछे चलने वाली सुनने की सेवा चालू/बंद करता है।',p:O({on:{type:'BOOLEAN',description:'चालू करना है?'}},['on']),run:async a=>{if(!NATIVE||!PH())return 'ये फ़ोन के ऐप में ही चलता है (नया APK चाहिए)';await PH().wake({on:!!a.on});return a.on?'चालू: अब Ultron बोलने पर मैं जाग जाऊँगा। नोटिफ़िकेशन में Ultron सुन रहा है दिखेगा।':'बंद कर दिया।'}},
  phone_confirm:{d:'सिर्फ़ तब जब यूज़र ने साफ़ "हाँ/भेजो/लगाओ" कहा हो: तैयार कॉल या WhatsApp भेजता है।',p:O(),
   run:async()=>{const x=pendPhone;if(!x)return 'पूछने को कुछ तैयार नहीं है';pendPhone=null;
    if(x.k==='call'){await PH().call({number:x.number});return 'कॉल लगा रहा हूँ'}
