@@ -44,7 +44,7 @@ jobs:
       - name: ऐप की फ़ाइलें docs फ़ोल्डर में जाँचो
         run: |
           mkdir -p docs
-          for f in index.html manifest.webmanifest sw.js icon-192.png icon-512.png studio.js; do
+          for f in index.html manifest.webmanifest sw.js icon-192.png icon-512.png studio.js avatar3d.js; do
             if [ ! -f "docs/$f" ] && [ -f "$f" ]; then mv "$f" "docs/$f"; echo "मुख्य फ़ोल्डर से docs में ले गया: $f"; fi
           done
           echo "--- docs में ये फ़ाइलें हैं:"; ls -la docs
@@ -435,6 +435,12 @@ jobs:
               i.setPackage("com.whatsapp"); i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
               try { getContext().startActivity(i); c.resolve(ok(true)); } catch (Exception e) { c.reject("WhatsApp नहीं खुला"); }
             }
+            @PluginMethod public void wake(PluginCall c) {
+              Intent i = new Intent(getContext(), WakeService.class);
+              if (c.getBoolean("on", false)) { if (android.os.Build.VERSION.SDK_INT >= 26) getContext().startForegroundService(i); else getContext().startService(i); }
+              else getContext().stopService(i);
+              c.resolve(ok(true));
+            }
           }
           JAVAEOF
           cat > "$R/xml/ultron_accessibility.xml" <<'XMLEOF'
@@ -452,6 +458,63 @@ jobs:
           M=android/app/src/main/AndroidManifest.xml
           sed -i 's#</manifest>#<uses-permission android:name="android.permission.READ_CONTACTS"/><uses-permission android:name="android.permission.CALL_PHONE"/></manifest>#' "$M"
           sed -i 's#</application>#<service android:name=".AgentService" android:exported="true" android:label="Ultron" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"><intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter><meta-data android:name="android.accessibilityservice" android:resource="@xml/ultron_accessibility"/></service></application>#' "$M"
+          cat > "$D/WakeService.java" <<'JAVAEOF'
+          package com.ultron.assistant;
+          import android.app.*;
+          import android.content.Intent;
+          import android.media.AudioManager;
+          import android.os.*;
+          import android.speech.*;
+          import java.util.ArrayList;
+          public class WakeService extends Service implements RecognitionListener {
+            SpeechRecognizer sr; Handler h = new Handler(Looper.getMainLooper()); boolean run; long pauseUntil = 0;
+            static final java.util.regex.Pattern W = java.util.regex.Pattern.compile("(?i)(अल्ट्रॉन|अल्ट्रान|अलट्रॉन|एल्ट्रॉन|ultron)");
+            @Override public IBinder onBind(Intent i) { return null; }
+            @Override public int onStartCommand(Intent in, int f, int id) {
+              if (Build.VERSION.SDK_INT >= 26) ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(new NotificationChannel("wake", "Ultron सुन रहा है", NotificationManager.IMPORTANCE_LOW));
+              Notification n = new Notification.Builder(this, "wake").setContentTitle("Ultron सुन रहा है").setContentText("Ultron बोलकर जगाएँ").setSmallIcon(android.R.drawable.ic_btn_speak_now).build();
+              if (Build.VERSION.SDK_INT >= 29) startForeground(7, n, 128); else startForeground(7, n);
+              if (!run) { run = true; h.post(() -> listen()); }
+              return START_STICKY;
+            }
+            void mute(boolean m) {
+              AudioManager a = (AudioManager) getSystemService(AUDIO_SERVICE);
+              int d = m ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE;
+              try { a.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, d, 0); a.adjustStreamVolume(AudioManager.STREAM_SYSTEM, d, 0); } catch (Exception e) {}
+            }
+            void listen() {
+              if (!run) return;
+              if (System.currentTimeMillis() < pauseUntil) { h.postDelayed(() -> listen(), 1500); return; }
+              try {
+                if (sr != null) sr.destroy();
+                sr = SpeechRecognizer.createSpeechRecognizer(this); sr.setRecognitionListener(this);
+                Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN"); i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+                i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+                mute(true); sr.startListening(i);
+              } catch (Exception e) { h.postDelayed(() -> listen(), 3000); }
+            }
+            void check(Bundle b) {
+              ArrayList<String> l = b == null ? null : b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+              if (l == null) return;
+              for (String s : l) if (W.matcher(s).find()) {
+                pauseUntil = System.currentTimeMillis() + 15000; mute(false);
+                Intent i = new Intent(this, MainActivity.class); i.putExtra("ultron_mic", true);
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+                startActivity(i); return;
+              }
+            }
+            @Override public void onPartialResults(Bundle b) { check(b); }
+            @Override public void onResults(Bundle b) { check(b); h.postDelayed(() -> listen(), 300); }
+            @Override public void onError(int e) { h.postDelayed(() -> listen(), e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? 2000 : 500); }
+            @Override public void onReadyForSpeech(Bundle b) {} @Override public void onBeginningOfSpeech() {} @Override public void onRmsChanged(float v) {}
+            @Override public void onBufferReceived(byte[] b) {} @Override public void onEndOfSpeech() {} @Override public void onEvent(int t, Bundle b) {}
+            @Override public void onDestroy() { run = false; mute(false); if (sr != null) sr.destroy(); super.onDestroy(); }
+          }
+          JAVAEOF
+          sed -i 's#</manifest>#<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/></manifest>#' "$M"
+          sed -i 's#</application>#<service android:name=".WakeService" android:exported="false" android:foregroundServiceType="microphone"/></application>#' "$M"
           grep -c "AgentService" "$M"
 
       - name: ऐप का आइकन लगाओ
