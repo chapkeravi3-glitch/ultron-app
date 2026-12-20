@@ -304,6 +304,156 @@ jobs:
           sed -i 's#</application>#<service android:name=".OverlayService" android:exported="false" android:foregroundServiceType="specialUse"><property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="floating_assistant_button"/></service></application>#' "$M"
           grep -c "OverlayService" "$M"
 
+
+      - name: फ़ोन एजेंट का Android कोड जोड़ो (एक्सेसिबिलिटी)
+        run: |
+          D=android/app/src/main/java/com/ultron/assistant
+          R=android/app/src/main/res
+          mkdir -p "$R/xml"
+          cat > "$D/AgentService.java" <<'JAVAEOF'
+          package com.ultron.assistant;
+          import android.accessibilityservice.*;
+          import android.graphics.Path;
+          import android.graphics.Rect;
+          import android.os.Bundle;
+          import android.view.accessibility.*;
+          import java.util.*;
+          public class AgentService extends AccessibilityService {
+            public static AgentService I;
+            List<AccessibilityNodeInfo> nodes = new ArrayList<>();
+            @Override protected void onServiceConnected() { I = this; }
+            @Override public boolean onUnbind(android.content.Intent i) { I = null; return super.onUnbind(i); }
+            @Override public void onAccessibilityEvent(AccessibilityEvent e) {}
+            @Override public void onInterrupt() {}
+            public String screen() {
+              nodes.clear(); StringBuilder sb = new StringBuilder();
+              AccessibilityNodeInfo r = getRootInActiveWindow();
+              if (r == null) return "";
+              sb.append("app:").append(r.getPackageName()).append("\n");
+              walk(r, sb); return sb.toString();
+            }
+            void walk(AccessibilityNodeInfo n, StringBuilder sb) {
+              if (n == null || nodes.size() > 90) return;
+              CharSequence t = n.getText(), d = n.getContentDescription();
+              if (n.isVisibleToUser() && (t != null || d != null || n.isClickable() || n.isEditable())) {
+                Rect b = new Rect(); n.getBoundsInScreen(b);
+                sb.append(nodes.size()).append("|").append(t == null ? "" : t).append("|").append(d == null ? "" : d)
+                  .append(n.isClickable() ? "|click" : "").append(n.isEditable() ? "|input" : "")
+                  .append("|").append(b.centerX()).append(",").append(b.centerY()).append("\n");
+                nodes.add(n);
+              }
+              for (int i = 0; i < n.getChildCount(); i++) walk(n.getChild(i), sb);
+            }
+            public boolean click(int idx) {
+              if (idx < 0 || idx >= nodes.size()) return false;
+              AccessibilityNodeInfo n = nodes.get(idx);
+              for (AccessibilityNodeInfo p = n; p != null; p = p.getParent()) if (p.isClickable()) return p.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+              Rect b = new Rect(); n.getBoundsInScreen(b); return tap(b.centerX(), b.centerY());
+            }
+            public boolean clickText(String s) {
+              AccessibilityNodeInfo r = getRootInActiveWindow(); if (r == null) return false;
+              List<AccessibilityNodeInfo> l = r.findAccessibilityNodeInfosByText(s);
+              for (AccessibilityNodeInfo n : l) for (AccessibilityNodeInfo p = n; p != null; p = p.getParent())
+                if (p.isClickable()) return p.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+              return false;
+            }
+            public boolean tap(int x, int y) { return swipe(x, y, x, y, 60); }
+            public boolean swipe(int x1, int y1, int x2, int y2, int ms) {
+              Path p = new Path(); p.moveTo(x1, y1); p.lineTo(x2, y2);
+              return dispatchGesture(new GestureDescription.Builder().addStroke(new GestureDescription.StrokeDescription(p, 0, ms)).build(), null, null);
+            }
+            public boolean type(String s) {
+              AccessibilityNodeInfo f = findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+              if (f == null) return false;
+              Bundle a = new Bundle(); a.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, s);
+              return f.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, a);
+            }
+            public boolean global(int a) { return performGlobalAction(a); }
+          }
+          JAVAEOF
+          cat > "$D/PhonePlugin.java" <<'JAVAEOF'
+          package com.ultron.assistant;
+          import android.Manifest;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.database.Cursor;
+          import android.net.Uri;
+          import android.provider.ContactsContract;
+          import android.provider.Settings;
+          import androidx.core.app.ActivityCompat;
+          import com.getcapacitor.*;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+          @CapacitorPlugin(name = "UltronPhone")
+          public class PhonePlugin extends Plugin {
+            JSObject ok(boolean v) { JSObject o = new JSObject(); o.put("ok", v); return o; }
+            boolean has(String p) { return getContext().checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
+            @PluginMethod public void status(PluginCall c) { c.resolve(ok(AgentService.I != null)); }
+            @PluginMethod public void settings(PluginCall c) {
+              Intent i = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS); i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+              getContext().startActivity(i); c.resolve(ok(true));
+            }
+            @PluginMethod public void screen(PluginCall c) {
+              if (AgentService.I == null) { c.reject("एक्सेसिबिलिटी चालू नहीं है"); return; }
+              JSObject o = new JSObject(); o.put("text", AgentService.I.screen()); c.resolve(o);
+            }
+            @PluginMethod public void act(PluginCall c) {
+              AgentService s = AgentService.I; if (s == null) { c.reject("एक्सेसिबिलिटी चालू नहीं है"); return; }
+              String k = c.getString("kind", ""); boolean r = false;
+              switch (k) {
+                case "click": r = s.click(c.getInt("i", -1)); break;
+                case "text": r = s.clickText(c.getString("text", "")); break;
+                case "tap": r = s.tap(c.getInt("x", 0), c.getInt("y", 0)); break;
+                case "swipe": r = s.swipe(c.getInt("x", 0), c.getInt("y", 0), c.getInt("x2", 0), c.getInt("y2", 0), 350); break;
+                case "type": r = s.type(c.getString("text", "")); break;
+                case "back": r = s.global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK); break;
+                case "home": r = s.global(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME); break;
+              }
+              c.resolve(ok(r));
+            }
+            @PluginMethod public void contact(PluginCall c) {
+              if (!has(Manifest.permission.READ_CONTACTS)) {
+                ActivityCompat.requestPermissions(getActivity(), new String[]{Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE}, 7);
+                c.reject("कॉन्टैक्ट की अनुमति दो, फिर दोबारा कहो"); return;
+              }
+              JSObject o = new JSObject();
+              try (Cursor q = getContext().getContentResolver().query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                  new String[]{ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER},
+                  ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " LIKE ?", new String[]{"%" + c.getString("name", "") + "%"}, null)) {
+                if (q != null && q.moveToFirst()) { o.put("name", q.getString(0)); o.put("number", q.getString(1)); }
+              }
+              c.resolve(o);
+            }
+            @PluginMethod public void call(PluginCall c) {
+              String n = c.getString("number", "");
+              Intent i = new Intent(has(Manifest.permission.CALL_PHONE) ? Intent.ACTION_CALL : Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(n)));
+              i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); getContext().startActivity(i); c.resolve(ok(true));
+            }
+            @PluginMethod public void whatsapp(PluginCall c) {
+              String n = c.getString("number", "").replaceAll("[^0-9]", "");
+              if (n.length() == 10) n = "91" + n;
+              Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/" + n + "?text=" + Uri.encode(c.getString("text", ""))));
+              i.setPackage("com.whatsapp"); i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+              try { getContext().startActivity(i); c.resolve(ok(true)); } catch (Exception e) { c.reject("WhatsApp नहीं खुला"); }
+            }
+          }
+          JAVAEOF
+          cat > "$R/xml/ultron_accessibility.xml" <<'XMLEOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:accessibilityEventTypes="typeWindowStateChanged"
+              android:accessibilityFeedbackType="feedbackGeneric"
+              android:accessibilityFlags="flagRetrieveInteractiveWindows|flagIncludeNotImportantViews|flagReportViewIds"
+              android:canPerformGestures="true"
+              android:canRetrieveWindowContent="true"
+              android:description="@string/app_name"
+              android:notificationTimeout="100" />
+          XMLEOF
+          sed -i 's#registerPlugin(OverlayPlugin.class);#registerPlugin(OverlayPlugin.class); registerPlugin(PhonePlugin.class);#' "$D/MainActivity.java"
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#<uses-permission android:name="android.permission.READ_CONTACTS"/><uses-permission android:name="android.permission.CALL_PHONE"/></manifest>#' "$M"
+          sed -i 's#</application>#<service android:name=".AgentService" android:exported="true" android:label="Ultron" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"><intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter><meta-data android:name="android.accessibilityservice" android:resource="@xml/ultron_accessibility"/></service></application>#' "$M"
+          grep -c "AgentService" "$M"
+
       - name: ऐप का आइकन लगाओ
         run: |
           for d in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
