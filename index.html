@@ -369,6 +369,30 @@ Object.assign(TOOLS,{
  live_update:{d:'यूज़र कहे कि ऐप हर बार GitHub से सबसे नया कोड ले (चालू) या न ले (बंद)। ultron-app में GitHub Pages चालू होना चाहिए।',p:O({on:{type:'BOOLEAN',description:'चालू करना है?'}},['on']),
   run:async a=>{S.live=!!a.on;saveS();return S.live?'चालू। अगली बार ऐप खुलने पर GitHub Pages से नया कोड लेगा (ultron-app में Pages चालू रखना)।':'बंद कर दिया।'}}
 });
+
+/* --- फ़ोन एजेंट (एक्सेसिबिलिटी): कॉल, WhatsApp, स्क्रीन पर काम. पैसे/बैंक/UPI/OTP बंद */
+const PBLOCK=/upi|paytm|phonepe|gpay|google pay|bhim|bank|बैंक|otp|पैसे|भुगतान|payment|पिन|\bpin\b/i;
+let pendPhone=null;
+const PH=()=>P.UltronPhone,slp=ms=>new Promise(r=>setTimeout(r,ms));
+async function phoneOn(){if(!NATIVE||!PH())return 'ये फ़ोन के ऐप में ही चलता है (नया APK चाहिए)';const s=await PH().status();if(!s.ok){await PH().settings();return 'एक्सेसिबिलिटी बंद है। खुली Setting में Installed apps/Downloaded apps में Ultron चुनकर चालू करो, फिर वापस आकर दोबारा कहो।'}return ''}
+Object.assign(TOOLS,{
+ phone_call:{d:'यूज़र किसी को कॉल लगाने को कहे: नाम से कॉन्टैक्ट ढूँढता है और लगाने से पहले पूछने को कहता है।',p:O({name:Sx('कॉन्टैक्ट का नाम')},['name']),
+  run:async a=>{const e=await phoneOn();if(e)return e;const c=await PH().contact({name:a.name});if(!c.number)return a.name+' नाम का कॉन्टैक्ट नहीं मिला';pendPhone={k:'call',number:c.number};return 'मिला: '+c.name+'. यूज़र से पूछो: कॉल लगाऊँ?'}},
+ phone_whatsapp:{d:'यूज़र किसी को WhatsApp मैसेज भेजने को कहे: कॉन्टैक्ट ढूँढकर मैसेज तैयार करता है, भेजने से पहले पूछने को कहता है।',p:O({name:Sx('कॉन्टैक्ट का नाम'),text:Sx('भेजने का मैसेज')},['name','text']),
+  run:async a=>{const e=await phoneOn();if(e)return e;const c=await PH().contact({name:a.name});if(!c.number)return a.name+' नाम का कॉन्टैक्ट नहीं मिला';pendPhone={k:'wa',number:c.number,text:a.text};return c.name+' को लिखना है: "'+a.text+'". यूज़र से पूछो: भेजूँ?'}},
+ phone_confirm:{d:'सिर्फ़ तब जब यूज़र ने साफ़ "हाँ/भेजो/लगाओ" कहा हो: तैयार कॉल या WhatsApp भेजता है।',p:O(),
+  run:async()=>{const x=pendPhone;if(!x)return 'पूछने को कुछ तैयार नहीं है';pendPhone=null;
+   if(x.k==='call'){await PH().call({number:x.number});return 'कॉल लगा रहा हूँ'}
+   await PH().whatsapp({number:x.number,text:x.text});await slp(3000);
+   for(const t of ['Send','भेजें'])if((await PH().act({kind:'text',text:t})).ok)return 'मैसेज भेज दिया';return 'चैट खुल गई है, मैसेज लिखा है। भेजने का बटन खुद दबा दो।'}},
+ phone_do:{d:'फ़ोन की स्क्रीन पर कोई काम करना (ऐप में बटन दबाना, खोज, स्क्रॉल वगैरह) जब कोई और टूल न हो। पैसे/बैंक/UPI वाले काम मना हैं।',p:O({task:Sx('क्या करना है')},['task']),
+  run:async a=>{if(PBLOCK.test(a.task))return 'पैसे, बैंक, UPI और OTP वाले काम मैं नहीं करता';const e=await phoneOn();if(e)return e;
+   let log=[];for(let i=0;i<8;i++){const s=(await PH().screen()).text;if(PBLOCK.test(s))return 'स्क्रीन पर पैसे/बैंक/OTP की चीज़ दिखी, इसलिए रुक गया';
+    const out=await plainAsk('तुम फ़ोन चलाने वाले एजेंट हो। स्क्रीन की सूची: हर लाइन "क्रमांक|text|वर्णन|click/input|x,y"। अगला एक कदम सिर्फ़ JSON में दो: {"kind":"click","i":क्रमांक} या {"kind":"type","text":"..."} या {"kind":"swipe","x":..,"y":..,"x2":..,"y2":..} या {"kind":"back"} या {"kind":"home"} या {"kind":"done","say":"नतीजा हिंदी में"}। काम पूरा हो तो done।','काम: '+a.task+'\nअब तक: '+log.join('; ')+'\n\nस्क्रीन:\n'+s);
+    let j;try{j=JSON.parse(out.replace(/^[^{]*/,'').replace(/[^}]*$/,''))}catch(e){return 'कदम समझ नहीं आया, रुक गया'}
+    if(j.kind==='done')return j.say||'हो गया';await PH().act(j);log.push(JSON.stringify(j).slice(0,60));await slp(1500)}
+   return 'आठ कदम में पूरा नहीं हुआ, '+log.length+' कदम चले'}}
+});
 const DECLS=[{functionDeclarations:Object.entries(TOOLS).map(([name,t])=>{const d={name,description:t.d};
   if(t.p&&Object.keys(t.p.properties||{}).length){d.parameters={type:'OBJECT',properties:t.p.properties};if((t.p.required||[]).length)d.parameters.required=t.p.required}return d})}];
 
